@@ -6,11 +6,58 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		F41C239630BB75B9004DA257 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F41C239530BB75B9004DA257 /* TVServices.framework */; };
+		F41C239D30BB75B9004DA257 /* TopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F41C239330BB75B9004DA257 /* TopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F41C239B30BB75B9004DA257 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F4DC50A930BB3FD800F1F012 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F41C239230BB75B9004DA257;
+			remoteInfo = TopShelf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F41C23A230BB75B9004DA257 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolder = PlugIns;
+			files = (
+				F41C239D30BB75B9004DA257 /* TopShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		F41C239330BB75B9004DA257 /* TopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F41C239530BB75B9004DA257 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
 		F4DC50B130BB3FD800F1F012 /* ReaderTVOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReaderTVOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F41C239E30BB75B9004DA257 /* Exceptions for "TopShelf" folder in "TopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F41C239230BB75B9004DA257 /* TopShelf */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		F41C239730BB75B9004DA257 /* TopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F41C239E30BB75B9004DA257 /* Exceptions for "TopShelf" folder in "TopShelf" target */,
+			);
+			path = TopShelf;
+			sourceTree = "<group>";
+		};
 		F4DC50B330BB3FD800F1F012 /* ReaderTVOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ReaderTVOS;
@@ -19,6 +66,12 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		F41C239030BB75B9004DA257 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				F41C239630BB75B9004DA257 /* TVServices.framework in Frameworks */,
+			);
+		};
 		F4DC50AE30BB3FD800F1F012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -27,10 +80,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		F41C239430BB75B9004DA257 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F41C239530BB75B9004DA257 /* TVServices.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		F4DC50A830BB3FD800F1F012 = {
 			isa = PBXGroup;
 			children = (
 				F4DC50B330BB3FD800F1F012 /* ReaderTVOS */,
+				F41C239730BB75B9004DA257 /* TopShelf */,
+				F41C239430BB75B9004DA257 /* Frameworks */,
 				F4DC50B230BB3FD800F1F012 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -39,6 +102,7 @@
 			isa = PBXGroup;
 			children = (
 				F4DC50B130BB3FD800F1F012 /* ReaderTVOS.app */,
+				F41C239330BB75B9004DA257 /* TopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -46,6 +110,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		F41C239230BB75B9004DA257 /* TopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F41C239F30BB75B9004DA257 /* Build configuration list for PBXNativeTarget "TopShelf" */;
+			buildPhases = (
+				F41C238F30BB75B9004DA257 /* Sources */,
+				F41C239030BB75B9004DA257 /* Frameworks */,
+				F41C239130BB75B9004DA257 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				F41C239730BB75B9004DA257 /* TopShelf */,
+			);
+			name = TopShelf;
+			productName = TopShelf;
+			productReference = F41C239330BB75B9004DA257 /* TopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		F4DC50B030BB3FD800F1F012 /* ReaderTVOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F4DC50BC30BB3FDA00F1F012 /* Build configuration list for PBXNativeTarget "ReaderTVOS" */;
@@ -53,8 +135,12 @@
 				F4DC50AD30BB3FD800F1F012 /* Sources */,
 				F4DC50AE30BB3FD800F1F012 /* Frameworks */,
 				F4DC50AF30BB3FD800F1F012 /* Resources */,
+				F41C23A230BB75B9004DA257 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
+			);
+			dependencies = (
+				F41C239C30BB75B9004DA257 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				F4DC50B330BB3FD800F1F012 /* ReaderTVOS */,
@@ -74,6 +160,9 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					F41C239230BB75B9004DA257 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 					F4DC50B030BB3FD800F1F012 = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -94,11 +183,17 @@
 			projectRoot = "";
 			targets = (
 				F4DC50B030BB3FD800F1F012 /* ReaderTVOS */,
+				F41C239230BB75B9004DA257 /* TopShelf */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		F41C239130BB75B9004DA257 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 		F4DC50AF30BB3FD800F1F012 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
@@ -107,6 +202,11 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		F41C238F30BB75B9004DA257 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 		F4DC50AD30BB3FD800F1F012 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
@@ -114,7 +214,77 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		F41C239C30BB75B9004DA257 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F41C239230BB75B9004DA257 /* TopShelf */;
+			targetProxy = F41C239B30BB75B9004DA257 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		F41C23A030BB75B9004DA257 /* Debug configuration for PBXNativeTarget "TopShelf" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = T64Z85XVKR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.epubunum.reader.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.6;
+			};
+			name = Debug;
+		};
+		F41C23A130BB75B9004DA257 /* Release configuration for PBXNativeTarget "TopShelf" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = T64Z85XVKR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.epubunum.reader.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.6;
+			};
+			name = Release;
+		};
 		F4DC50BA30BB3FDA00F1F012 /* Debug configuration for PBXProject "ReaderTVOS" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -241,6 +411,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ReaderTVOS/ReaderTVOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = T64Z85XVKR;
@@ -255,6 +426,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.epubunum.reader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -271,6 +443,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ReaderTVOS/ReaderTVOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = T64Z85XVKR;
@@ -285,6 +458,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.epubunum.reader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -299,6 +473,14 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		F41C239F30BB75B9004DA257 /* Build configuration list for PBXNativeTarget "TopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F41C23A030BB75B9004DA257 /* Debug configuration for PBXNativeTarget "TopShelf" */,
+				F41C23A130BB75B9004DA257 /* Release configuration for PBXNativeTarget "TopShelf" */,
+			);
+			defaultConfigurationName = Release;
+		};
 		F4DC50AC30BB3FD800F1F012 /* Build configuration list for PBXProject "ReaderTVOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

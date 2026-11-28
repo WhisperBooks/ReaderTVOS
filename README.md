@@ -54,6 +54,14 @@ A paired BookManager's books are listed as it gives them (its fetch
 folder), asked for every 20 s while it is on the network. They are kept
 between runs: while BookManager is away they show faint, "Unavailable".
 
+**The library's menu:** hold Select on a cover for that book's menu (its
+title at the top; Open book when it can be read now, Get books from
+BookManager). The Menu button at the top opens the library's own menu:
+Library order (Recent - opened here last first -, Title, Author), Text
+size, Speed, Book storage (the free space), About (the version), Get
+books from BookManager. Up / Down choose, Left / Right change a value,
+Select chooses, Back closes.
+
 ## Covers
 
 Each book's package is read once from BookManager (a few blocks: the
@@ -65,22 +73,40 @@ shows "Cannot be read here".
 ## Reading and listening
 
 Choosing a cover opens the book at the chapter it was left at. Up and
-down move through the chapter (held, they keep moving), left and right go
-to the chapter before or after, Back goes to the library.
+down move through the chapter (held, they keep moving), left and right
+go to the sentence before or after (into the chapter before or after at
+its ends; the chapters themselves are in the menu's Contents), Back goes
+to the library. Left goes to the start of the sentence being read, and
+again (or within 1.5 s of its start while playing) to the one before.
 
-Play / Pause reads the book aloud from the paragraph at the top of the
-page: the voice is the book's own audio (its media overlays), played
-from BookManager; the words being read are lit in amber and the page
-follows them, chapter after chapter. Moving up or down while it plays
-reads from there.
+Play / Pause reads the book aloud from the paragraph being read: the
+voice is the book's own audio (its media overlays), played from
+BookManager; the words being read are lit and the line they are on is
+kept in the middle of the screen (at a chapter's start or end, as near
+as it can be), chapter after chapter. Moving up or down while it plays
+reads from there. The page scrolls smoothly when moved by hand, at once
+while it plays.
 
-A book reopens at the word it was left at, lit; Play goes on from it.
+**Now Playing:** while a book plays, Control Centre (hold the TV
+button) shows its title, author, chapter, cover and place, and its
+buttons play, pause and step a sentence back or on. The book keeps
+playing when you go to the Home screen; the screen saver stays away
+while it plays on the page (a read-along is watched).
 
-Select opens the page's menu: Back to the book, Contents (the book's
-chapters by name - Select goes there), Speed (0.5x - 1.5x, the voice's
-pitch kept), Text size, Highlight (the Word, or the Phrase / Sentence it
-is in lit pale with the word over it), Library. Up / Down choose, Left /
-Right change a value, Back closes. The settings are kept between runs.
+A book reopens at the word it was left at, lit, its line in the middle,
+and plays from it at once; a book not read before opens at its first
+chapter read aloud and plays from its start (as the other readers, zip
+460 of Epubunum).
+
+Select opens the page's menu: Play (Pause while it plays), Back to the
+book, Contents (the book's chapters by name - Select goes there), Speed
+(0.5x - 1.5x, the voice's pitch kept), Text size, Highlight (the Word,
+or the Phrase / Sentence it is in lit in its own colour with the word
+over it), Highlight type (All of the phrase / sentence, or Trailing:
+only up to the word), Highlight word (On: the word in its own colour;
+Off: the phrase / sentence all in the word's colour) - the last two
+faded with Word - and Library. Up / Down choose, Left / Right change a
+value, Back closes. The settings are kept between runs.
 
 ## Debug log
 

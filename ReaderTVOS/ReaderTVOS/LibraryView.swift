@@ -7,7 +7,9 @@ import SwiftUI
 /// "Unavailable" while their BookManager is away. Its title counts them as
 /// the other readers' does ("Library - 12 books available (3
 /// unavailable)"). With no books: what to do, and the BookManagers found.
-/// Get books from BookManager opens the link panel.
+/// Get books from BookManager opens the link panel; Menu the library's
+/// menu; Select held on a cover that book's menu (LibraryMenu). The order
+/// is the menu's Library order.
 struct LibraryView: View {
     /// The link: the BookManagers heard.
     private let link = LinkModel.shared
@@ -15,6 +17,17 @@ struct LibraryView: View {
     private let library = StreamLibrary.shared
     /// Their covers, titles and authors.
     private let covers = CoverStore.shared
+    /// The library's menu.
+    private let menu = LibraryMenu.shared
+    /// The library's order.
+    private let settings = ReaderSettings.shared
+    /// The cover with the remote's focus (given back to the book whose
+    /// menu closed).
+    @FocusState private var focused: String?
+    /// The cover that had the focus last: Down from the buttons above goes
+    /// back to it (owner 20:44: "When going up it should remember where
+    /// Down was").
+    @State private var lastCover: String?
 
     /// Five covers a row.
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 48), count: 5)
@@ -25,10 +38,13 @@ struct LibraryView: View {
     /// How long the empty library says it is looking for BookManager before
     /// it says there are no books, seconds.
     private static let lookingSeconds: UInt64 = 15
+    /// Select held this long on a cover opens its menu, seconds (the other
+    /// readers' TV: OK held).
+    private static let holdSeconds = 0.5
 
     /// The title row, then the grid or the empty library.
     var body: some View {
-        let entries = library.entries
+        let entries = LibraryView.ordered(library.entries, settings.librarySort, covers)
         VStack(alignment: .leading, spacing: 40) {
             HStack(alignment: .firstTextBaseline, spacing: 40) {
                 Text(LibraryView.title(entries))
@@ -45,10 +61,18 @@ struct LibraryView: View {
                         getBooks()
                     }
                 }
+                Button("Menu") {
+                    menu.openLibrary()
+                }
+                .focused($focused, equals: LibraryMenu.menuButton)
                 Text("epubunum " + Version.text)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // one focus section: Up from any cover reaches its buttons, not
+            // only from the covers below them (owner 20:42: "The left ones
+            // can't go UP to menu/Get Books")
+            .focusSection()
             if entries.isEmpty {
                 empty
             } else {
@@ -62,6 +86,14 @@ struct LibraryView: View {
                                     LibraryCover(entry: entry)
                                 }
                                 .buttonStyle(.card)
+                                .focused($focused, equals: entry.id)
+                                // held: the book's menu (the press let go
+                                // after it chooses nothing - the library is
+                                // disabled under the menu)
+                                .simultaneousGesture(LongPressGesture(minimumDuration: LibraryView.holdSeconds)
+                                    .onEnded { _ in
+                                        held(entry)
+                                    })
                                 Text(covers.title(of: entry))
                                     .font(.caption)
                                     .lineLimit(2)
@@ -71,6 +103,10 @@ struct LibraryView: View {
                     }
                     .padding(.vertical, 40)
                 }
+                // the covers are one focus section: focus coming into it
+                // (Down from the buttons) goes to the cover it left
+                .focusSection()
+                .defaultFocus($focused, lastCover, priority: .userInitiated)
             }
         }
         .padding(80)
@@ -80,6 +116,18 @@ struct LibraryView: View {
         }
         .onChange(of: entries) { _, now in
             covers.want(now)
+        }
+        .onChange(of: focused) { _, now in
+            if let now, now != LibraryMenu.menuButton {
+                lastCover = now
+            }
+        }
+        .onChange(of: menu.isOpen) { _, open in
+            // the menu closed: the focus back on the book it was for
+            if !open, menu.lastBook == LibraryMenu.menuButton ||
+                entries.contains(where: { $0.id == menu.lastBook }) {
+                focused = menu.lastBook
+            }
         }
         .onPlayPauseCommand {
             debugLog("remote: Play / Pause - nothing to play in the library")
@@ -168,10 +216,63 @@ struct LibraryView: View {
         link.openPanel()
     }
 
+    /// Select held on a cover: its menu.
+    /// - Parameter entry: the book.
+    private func held(_ entry: LibraryEntry) {
+        guard !menu.isOpen, !link.panelOpen else { return }
+        debugLog("library: held " + entry.book.fileName)
+        menu.open(for: entry)
+    }
+
+    /// The books in the library's order: Recent (opened here last first,
+    /// the others after by title), Title, or Author (then title).
+    /// - Parameters:
+    ///   - entries: the books (by title).
+    ///   - sort: the order.
+    ///   - covers: the titles and authors known.
+    /// - Returns: the books in that order.
+    private static func ordered(_ entries: [LibraryEntry], _ sort: LibrarySort,
+                                _ covers: CoverStore) -> [LibraryEntry] {
+        let titled = entries.map { (entry: $0, title: covers.title(of: $0)) }
+        func byTitle(_ a: (entry: LibraryEntry, title: String), _ b: (entry: LibraryEntry, title: String)) -> Bool {
+            a.title.localizedStandardCompare(b.title) == .orderedAscending
+        }
+        switch sort {
+        case .title:
+            return titled.sorted(by: byTitle).map { $0.entry }
+        case .author:
+            return titled.sorted { a, b in
+                let first = covers.meta[a.entry.id]?.author ?? ""
+                let second = covers.meta[b.entry.id]?.author ?? ""
+                if first != second {
+                    // a book with no author known after the others
+                    if first.isEmpty || second.isEmpty {
+                        return !first.isEmpty
+                    }
+                    return first.localizedStandardCompare(second) == .orderedAscending
+                }
+                return byTitle(a, b)
+            }
+            .map { $0.entry }
+        case .recent:
+            let opened = BookModel.openedTimes()
+            return titled.sorted { a, b in
+                let first = opened[a.entry.id] ?? 0
+                let second = opened[b.entry.id] ?? 0
+                if first != second {
+                    return first > second
+                }
+                return byTitle(a, b)
+            }
+            .map { $0.entry }
+        }
+    }
+
     /// A cover chosen: the book opens (not when it is unavailable, or
-    /// cannot be read).
+    /// cannot be read; not just after its menu closed - the press let go).
     /// - Parameter entry: the book.
     private func chose(_ entry: LibraryEntry) {
+        guard !menu.isOpen, Date().timeIntervalSince(menu.closedAt) > 0.7 else { return }
         if let problem = covers.meta[entry.id]?.problem, !problem.isEmpty {
             debugLog("library: chose " + entry.book.fileName + " - " + problem)
             return

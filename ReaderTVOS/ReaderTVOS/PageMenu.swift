@@ -3,15 +3,19 @@
 import SwiftUI
 import UIKit
 
-/// The page's menu, opened by Select (the other readers' pad menu): Back to
-/// the book, Contents (a list of the chapters' titles), Speed, Text size,
-/// Highlight, Library. Driven by the page's own presses (RemoteInput): Up /
-/// Down choose a row, Left / Right change a value, Select chooses, Back
-/// closes (in the contents: back to the menu). Main thread only.
+/// The page's menu, opened by Select (the other readers' pad menu): Play
+/// or Pause, Back to the book, Contents (a list of the chapters' titles),
+/// Speed, Text size, Highlight, Highlight type, Highlight word, Library.
+/// Driven by the page's own presses (RemoteInput): Up / Down choose a row,
+/// Left / Right change a value, Select chooses, Back closes (in the
+/// contents: back to the menu). Main thread only.
 @Observable
 final class PageMenu {
     /// The menu's rows.
     enum Row: Int, CaseIterable {
+        /// Play, or Pause while playing (closes the menu - owner 19:55: "the
+        /// first line of the menu Play (if not playing) or Pause").
+        case play
         /// Back to the book (closes the menu).
         case resume
         /// The contents.
@@ -22,24 +26,38 @@ final class PageMenu {
         case textSize
         /// The highlight.
         case highlight
+        /// Highlight type: All / Trailing (faded with Word).
+        case highlightType
+        /// Highlight word: On / Off (faded with Word).
+        case highlightWord
         /// The library (closes the book).
         case library
 
         /// Its name.
         var name: String {
             switch self {
+            case .play: return BookModel.shared.playing ? "Pause" : "Play"
             case .resume: return "Back to the book"
             case .contents: return "Contents"
             case .speed: return "Speed"
             case .textSize: return "Text size"
             case .highlight: return "Highlight"
+            case .highlightType: return "Highlight type"
+            case .highlightWord: return "Highlight word"
             case .library: return "Library"
             }
         }
 
         /// Left / Right change its value.
         var stepped: Bool {
-            self == .speed || self == .textSize || self == .highlight
+            self == .speed || self == .textSize || self == .highlight || self == .highlightType ||
+                self == .highlightWord
+        }
+
+        /// Faded: nothing to change (the type and the word with the word
+        /// alone lit - the other readers' faded rows).
+        var faded: Bool {
+            (self == .highlightType || self == .highlightWord) && ReaderSettings.shared.highlight == .word
         }
     }
 
@@ -78,6 +96,8 @@ final class PageMenu {
     func value(_ row: Row) -> String {
         let settings = ReaderSettings.shared
         switch row {
+        case .play:
+            return BookModel.shared.clips.isEmpty ? "no audio in this chapter" : ""
         case .contents:
             let count = BookModel.shared.contents.count
             return count == 0 ? "none in this book" : "\(count) entries"
@@ -87,6 +107,10 @@ final class PageMenu {
             return String(Int(settings.textSize))
         case .highlight:
             return settings.highlight.name
+        case .highlightType:
+            return settings.highlightTrailing ? "Trailing" : "All"
+        case .highlightWord:
+            return settings.highlightWord ? "On" : "Off"
         default:
             return ""
         }
@@ -159,6 +183,15 @@ final class PageMenu {
             settings.stepHighlight(step)
             BookModel.shared.highlightChanged()
             debugLog("menu: highlight " + settings.highlight.name)
+        case .highlightType:
+            guard !row.faded else { return }
+            settings.highlightTrailing.toggle()
+            BookModel.shared.highlightChanged()
+            debugLog("menu: highlight type " + (settings.highlightTrailing ? "Trailing" : "All"))
+        case .highlightWord:
+            guard !row.faded else { return }
+            settings.highlightWord.toggle()
+            debugLog("menu: highlight word " + (settings.highlightWord ? "On" : "Off"))
         default:
             break
         }
@@ -169,6 +202,9 @@ final class PageMenu {
     private func choose(_ row: Row) {
         let book = BookModel.shared
         switch row {
+        case .play:
+            close()
+            BookModel.shared.togglePlay()
         case .resume:
             close()
         case .contents:
@@ -195,54 +231,18 @@ struct PageMenuView: View {
 
     /// The panel on the right of a dimmed page.
     var body: some View {
-        ZStack(alignment: .trailing) {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 18) {
-                Text(menu.inContents ? "Contents" : book.title)
-                    .font(.title3)
-                    .bold()
-                    .lineLimit(2)
-                    .padding(.bottom, 10)
-                if menu.inContents {
-                    contentsList
-                } else {
-                    ForEach(PageMenu.Row.allCases, id: \.rawValue) { row in
-                        rowView(row)
-                    }
+        MenuPanel(title: menu.inContents ? "Contents" : book.title,
+                  foot: menu.inContents ? "Select goes there - Back returns" :
+                    "Up / Down choose - Left / Right change - Select - Back closes") {
+            if menu.inContents {
+                contentsList
+            } else {
+                ForEach(PageMenu.Row.allCases, id: \.rawValue) { row in
+                    MenuRow(name: row.name, value: menu.value(row), chosen: menu.row == row.rawValue,
+                            stepped: row.stepped, faded: row.faded)
                 }
-                Spacer()
-                Text(menu.inContents ? "Select goes there - Back returns" :
-                    "Up / Down choose - Left / Right change - Select - Back closes")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(50)
-            .frame(width: 900)
-            .frame(maxHeight: .infinity)
-            .background(.regularMaterial)
-        }
-    }
-
-    /// One row: its name, its value.
-    /// - Parameter row: the row.
-    /// - Returns: the row's view.
-    private func rowView(_ row: PageMenu.Row) -> some View {
-        let chosen = menu.row == row.rawValue
-        let value = menu.value(row)
-        return HStack {
-            Text(row.name)
-            Spacer()
-            if !value.isEmpty {
-                Text(row.stepped && chosen ? "<  " + value + "  >" : value)
-                    .foregroundStyle(.secondary)
             }
         }
-        .font(.headline)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: 12).stroke(chosen ? BlockText.amber : Color.clear,
-                                                               lineWidth: 4))
     }
 
     /// The contents, the chosen entry framed and kept in view.

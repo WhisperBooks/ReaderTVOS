@@ -68,6 +68,19 @@ final class AudioPlayer {
         }
     }
 
+    /// Where the sound is in the file, seconds (0 = nothing loaded).
+    var time: Double {
+        guard let player else { return 0 }
+        let now = player.currentTime().seconds
+        return now.isFinite ? now : 0
+    }
+
+    /// The file's length, seconds (0 = not known yet).
+    var duration: Double {
+        guard let length = player?.currentItem?.duration.seconds, length.isFinite, length > 0 else { return 0 }
+        return length
+    }
+
     /// Pauses.
     func pause() {
         player?.pause()

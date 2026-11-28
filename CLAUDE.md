@@ -135,8 +135,7 @@ here. The owner's working rules do, and they are copied below.
   other apps' purgeable data. With 1 GiB always kept free, copies in
   Caches will hardly ever fit here - STREAMING IS THE NORM on an Apple
   TV; whether tvOS frees room when the app asks for it is to be seen at
-  step 6. Before the App Store: a privacy manifest (PrivacyInfo.xcprivacy)
-  declaring the disk-space API (NSPrivacyAccessedAPICategoryDiskSpace).
+  step 6. The privacy manifest declares the disk-space API (zip 17).
 - THE OLDEST tvOS IS 26 (the target's TVOS_DEPLOYMENT_TARGET = 26.6; the
   project-level 27.0 is overridden by it): the owner's Apple TV is the 4K
   of 2017 (AppleTV6,2), which tvOS 27 dropped - it stays on 26. Anything
@@ -210,14 +209,19 @@ Each step is built and run by the owner before the next.
     (the remote's presses through UIKit: PressView, focusable, a held Up /
     Down repeats), BookContents (nav / NCX -> TocEntry), PageMenu (the
     page's menu on Select, driven by the page's presses; PageMenuView),
-    ReaderSettings (@Observable, shared: speed, text size, highlight in
-    UserDefaults "settings"; HighlightUnit).
+    NowPlaying (MPNowPlayingInfoCenter / MPRemoteCommandCenter: Control
+    Centre's player; the book's remote(_:) does the commands),
+    ReaderSettings (@Observable, shared: speed, text size, highlight, its
+    type and word, the library's order in UserDefaults "settings";
+    HighlightUnit, LibrarySort), MenuPanel (MenuRow and MenuPanel: the
+    menus' look, shared), LibraryMenu (the library's menu; LibraryMenuView
+    with its own RemoteInput).
 - Info.plist is GENERATED (GENERATE_INFOPLIST_FILE, INFOPLIST_KEY_*
   settings) AND merged with `ReaderTVOS/ReaderTVOS-Info.plist` (zip 03:
   Build Settings > Info.plist File = ReaderTVOS-Info.plist): our keys
   that need arrays or dictionaries go there - NSBonjourServices,
   NSLocalNetworkUsageDescription, NSAppTransportSecurity /
-  NSAllowsLocalNetworking. It is beside the project, NOT in the
+  NSAllowsLocalNetworking, UIBackgroundModes (audio, zip 23). It is beside the project, NOT in the
   synchronised source folder (there Xcode would copy it as a resource and
   clash with the generated one).
 
@@ -235,6 +239,69 @@ Each step is built and run by the owner before the next.
   in the middle. On tvOS it must be a storyboard - the UILaunchScreen key
   (what Xcode's "Launch Screen (Generation)" writes) is iOS / iPadOS only
   (Apple's documentation), so the template's launch screen was black.
+
+## The App Store and TestFlight
+
+- ReaderTVOS/ReaderTVOS/PrivacyInfo.xcprivacy (zip 17; a resource of
+  the synchronised folder): no tracking, no data collected; the
+  required-reason APIs and why - UserDefaults CA92.1 (the app's own
+  settings, pairings, places), DiskSpace E174.1 (the free space checked
+  before writing: 1 GiB kept, BookManager's /space), FileTimestamp
+  C617.1 (the app's own program file's date: the log's "Build:" line).
+  A new use of one of Apple's required-reason APIs (file dates, disk
+  space, UserDefaults, the system's boot time, the active keyboards)
+  goes in it in the same zip.
+- ITSAppUsesNonExemptEncryption = NO (ReaderTVOS-Info.plist, zip 17):
+  plain HTTP on the home network, nothing encrypted by the app - App
+  Store Connect does not ask at each upload.
+- Each upload: Xcode's General tab - Version 0.0.N, Build N (the zip's
+  number, higher than any uploaded before); then Product > Archive >
+  Distribute App > App Store Connect (TestFlight). Internal testers: no
+  review. External testers: Beta App Review first.
+- The Home screen's name: "epubunum" (owner 19:47) - CFBundleDisplayName
+  in ReaderTVOS-Info.plist (zip 18), not Xcode's Display Name field (left
+  empty: two places would disagree).
+- OPEN, THE OWNER'S: the App Store Connect record - one app with the iPhone / iPad
+  (Universal Purchase, the same bundle); App Review sees an empty library
+  without BookManager (the review notes say so, a video; or a public-
+  domain read-along book in the app - not decided); Back in the library
+  (Apple expects the Home screen).
+
+## The public library (planned - owner 19:32 - 19:46)
+
+- WHY: App Review cannot set up a BookManager; a public library of legal
+  (LibriVox, public domain) read-along books reached with nothing set up
+  - and something to read for everyone on the first day. An OPTIONAL
+  source beside BookManager (never needed; can be hidden) - so "the link
+  to BookManager is on the home network only" stays true for BookManager.
+- THE DESIGN (owner 19:36): library.epubunum.com on the Plesk server
+  serves the list (library.json: each book's path, size, title, author,
+  the file's URL); the EPUBs on Cloudflare R2 (no egress charges -
+  checked 19:40; $0.015 / GB-month past 10 GB) under a cheap domain of
+  its own whose DNS is at Cloudflare (owner 19:43: moving epubunum.com's
+  DNS takes time). The reader reads the files by HTTP byte ranges (the
+  /book blocks and the audio's slice) straight from R2 - no token, no
+  pairing, read-only. HTTPS only (ATS allows plain http on the local
+  network only). The URLs live in the list, so the files can move
+  without an app update.
+- THE READERS: a third kind of source (BookManager's streamed books, the
+  device's own, the library's) - the Apple TV first (App Review), then
+  Epubunum's uStreamBook / uReaderStreams; its protocol written beside
+  BookManager's in Epubunum's notes/Link-protocol.md. Its books are the
+  lending-library note's public domain case (copies unlimited).
+- COUNTS BY COUNTRY ONLY (owner 19:46): when library.json is asked for,
+  the PHP looks the IP's country up, adds one to (date, country, count)
+  and drops the IP - nothing per person kept, so the apps stay "Data Not
+  Collected" (Apple's definition: data kept longer than the request
+  needs; a kept IP / country would be Coarse Location). The site's web
+  logs short or anonymised; the privacy policy on www.epubunum.com says
+  so (UK GDPR: an IP is personal data even looked up and dropped). The
+  same holds for link.epubunum.com and the leaderboard: what a server
+  keeps from an app's calls is the app's collection.
+- RIGHTS, per book: LibriVox's recordings are public domain (US); the
+  text must be out of copyright in the UK / EU too (author dead 70+
+  years); a Project Gutenberg text keeps Gutenberg's licence whole or
+  every mention of Gutenberg goes.
 
 ## Learnt setting it up (keep)
 
@@ -285,9 +352,27 @@ Each step is built and run by the owner before the next.
   word starts" - zip 13). Zip 13: straight through - FIXED it (18:52
   "OK - that fixed it"; the iPad's "TERMINUS" was right all along). Zip
   14: the place to the word and the page's menu (Contents, Speed, Text
-  size, Highlight). Next: Previous / Next sentence, Now Playing and the
-  remote's own play controls; then step 6 (copies, offers, Remove,
-  Learn to read).
+  size, Highlight) - RUNS (19:04: no blue / brown as the other apps;
+  Phrase and Sentence lit the same - zip 15). Pushed f2c5488 "Apple TV
+  Plays Books" = zips 01 - 14. Zip 15: the colours, Phrase / Sentence
+  to their punctuation. Zip 16: the line read in the middle - RUNS
+  (19:19 "It looks fine to me"). Zip 17: ready for TestFlight (the
+  privacy manifest, the encryption answer). Zip 18: Left / Right = a
+  sentence; the Home screen's name epubunum. Zip 19: the menu's first
+  row Play / Pause - RUNS with 18 (19:58 "Left/Right and the new
+  Play/Pause work nicely"). Zip 20: Highlight type and Highlight word -
+  RUNS (20:03 "that's all good"). Zip 21: the library's menu - RUNS
+  (20:11 "now everything is stable"). Zip 22: a book plays as soon as it
+  opens (Epubunum zip 460 the same) - RUNS (20:27 "done ... Apple TV
+  22"). Zip 23: Now Playing, Control Centre's buttons, background audio,
+  the screen kept on while playing - RUNS (20:34 "found it - works"; the
+  log: Control Centre's Play went on from the word paused at). Zip 24:
+  Up from any cover reaches the library's buttons (20:44: Down then went
+  to the cover under the button - zip 25). Zip 25: Down goes back to the
+  cover left. Next: the Top Shelf
+  ("Continue reading" - offered 20:39, waits for the owner's Xcode
+  steps), Learn to read; step 6 (copies, offers, Remove
+  - its row in the book's menu -, Learn to read).
 - The owner's next Apple TV (owner 17:53: "a newer Apple TV next week"):
   the 2017 box stays the oldest-tvOS test if kept.
 
@@ -699,4 +784,271 @@ EpubPackage.swift (navPath, ncxPath, the spine's toc), XHTMLText.swift
   spaces between word spans have no id: gaps in the pale), the menu's
   look on the TV.
 
-Last number used: 14
+## Zip 15 (on top of zip 14): the other readers' page colours; Phrase and Sentence end at their punctuation
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookView.swift,
+BookModel.swift, Version.swift (15); CLAUDE.md.
+- Owner 19:04: "We don't have blue background and brown word like other
+  apps - just variations on brown. It APPEARS as if Phrase and Sentence
+  highlight the same text".
+- PageColors (BookView.swift) = Epubunum's uMain.ApplyTheme / TEpubView
+  defaults, by the TV's appearance (@Environment colorScheme): light =
+  page $FBF7EF, text $222222, word $FFE08A, unit (phrase / sentence)
+  $DCE8F7, note $EDE6D6; dark = DARK_PAGE $1E1E1E, DARK_TEXT $D8D8D8,
+  DARK_HIGHLIGHT $6B5310, DARK_UNIT_HIGHLIGHT $2A3850, DARK_NOTE $2C2C34.
+  The whole page's background, the text's colour, the word's and the
+  unit's backgrounds and the notes' shade from it (the menu keeps its
+  amber frame). KEEP IN STEP with Epubunum's constants.
+- The cause of Phrase = Sentence: a word's clip covers the word, not the
+  punctuation after it (the other readers' rule: "whales," lights
+  "whales"), so no clip's text ended in , . ! ? - both units ran to the
+  block's end. Now each clip's text for the units = its own + the text
+  after it up to the next clip in the block (BookModel.chapterRead:
+  `after`), so "whales," ends a phrase and "home." a sentence.
+- A gap (a piece with no id: a space, a comma) between two pieces of the
+  lit phrase / sentence is lit with them (no holes in the blue).
+- TO SEE (the TV in dark mode): the page dark grey, the word on brown,
+  Phrase - the words up to the next comma on blue, Sentence - up to the
+  full stop; in light mode the warm paper, pale amber and pale blue.
+
+## Zip 16 (on top of zip 15): the line being read in the middle of the screen; the book opens at its word
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookView.swift,
+BookModel.swift (comments only), Version.swift (16); CLAUDE.md,
+README.md.
+- Owner 19:10: "The text shows at the start of the chapter rather than
+  the highlighted word. The screen is meant to have the line the
+  highlight is on in the middle of the screen vertically when possible
+  (not start/end of chapter)"; 19:12: scrolling smoothly "should only
+  happen when not playing".
+- The cause of the start: the page view is made with the place already
+  set, and SwiftUI's onChange sees only changes - nothing scrolled. (And
+  the scroll put the block's TOP at the screen's top.)
+- Now (BookView): every block's frame in the column's coordinate space
+  ("page", onGeometryChange) kept in PageGeometry (a plain class in
+  @State - measuring redraws nothing; reset with the chapter); the
+  screen's and the column's heights from onScrollGeometryChange (logged:
+  "page: the screen N pt high, the chapter M (insets T / B)"). centre():
+  the cursor's block (the lit word's - light() moves the cursor to it),
+  the lit word's line found by LineMeasure (TextKit 1: NSLayoutManager
+  laid out with the same BlockStyle - font, bold, line spacing, insets -
+  as BlockText draws with; the last block kept), y = the line's middle
+  - half the screen, clamped to the chapter's start / end;
+  ScrollPosition.scrollTo(y:) - animated (0.25 s) only when not playing,
+  and only when the line changed (1 pt). Waits (pending) for the frames
+  and heights: on appearing, a new chapter, a text size; a frame of the
+  block being read changing re-centres.
+- BlockText: every block .frame(maxWidth: .infinity) so its frame is the
+  column's width (TextKit wraps at the same width); its sizes from
+  BlockStyle.
+- RULE: BlockText and LineMeasure lay text out from BlockStyle only - a
+  change to how a block is drawn goes there.
+- TO SEE: Foundation opened again - its chapter, the word lit, its line
+  in the middle; playing - the lit line stays in the middle, the page
+  stepping a line at a time without a glide; Up / Down by hand - glides;
+  a chapter's first lines stay at the top, its last at the bottom. Not
+  known until it runs: whether TextKit breaks the lines where SwiftUI's
+  Text does (a line off at most - the lit line then a line above or below
+  the middle), and ScrollPosition's y against tvOS's insets (the log's
+  insets line says).
+
+## Zip 17 (on top of zip 16): ready for TestFlight - the privacy manifest, the encryption answer
+NO PROJECT CHANGE (the manifest is picked up by the synchronised folder;
+the key goes into ReaderTVOS-Info.plist, merged as before). Files: NEW
+ReaderTVOS/ReaderTVOS/PrivacyInfo.xcprivacy; ReaderTVOS/
+ReaderTVOS-Info.plist, ReaderTVOS/ReaderTVOS/Version.swift (17);
+CLAUDE.md.
+- Owner 19:21: "At some point soon I should archive so it goes to Apple
+  for the start of publishing and testflight availability" (also for the
+  iPhone / iPad's TestFlight and the multicast entitlement's request).
+- See "The App Store and TestFlight" above.
+- TO SEE: the app runs as before; Product > Archive, then Validate App -
+  no ITMS-91053 ("Missing API declaration") and no encryption question.
+  Not known until it is validated: whether Apple wants another reason
+  for the file date (the program file is in the app's bundle, not its
+  data container - DDA9.1 or a "Build:" line dropped from store builds if
+  C617.1 is refused).
+
+## Zip 18 (on top of zip 17): Left / Right = the sentence before / after; the name epubunum
+NO PROJECT CHANGE (the name is a key in ReaderTVOS-Info.plist, merged as
+before). Files: ReaderTVOS/ReaderTVOS-Info.plist, ReaderTVOS/ReaderTVOS/
+BookModel.swift, BookView.swift, Version.swift (18); CLAUDE.md,
+README.md.
+- Owner 19:47: "epubunum and fine for left/right (we can always change)"
+  - Left / Right a sentence, chapters from Contents.
+- BookModel.sentence(step), as Epubunum's btnPrevClipClick /
+  btnNextClipClick (the sentence unit always): on = the clip after the
+  sentence's last (always forward); back = the sentence's first clip, or
+  the sentence before when at it (playing: the sound within backGrace =
+  1.5 s of its begin, the other readers' BACK_GRACE; paused: the lit
+  clip is its first). Past the chapter's last sentence = go(1) (its
+  start); back from its first = go(-1) with pendingLastSentence (its last
+  sentence lit when it comes; Play / playing on from there). Nothing lit
+  = the first clip at or after the cursor's block lit. No media overlay =
+  the chapter, as before. goClip: playing = startClip (a seek - a move by
+  hand); paused = lit, the place kept. Logged "sound: sentence on / back
+  - clip k of C (<id>)".
+- CFBundleDisplayName = epubunum (the Home screen).
+- The public library's plan and the country counts written above.
+- TO SEE: Right while playing - the next sentence read at once; Left
+  mid-sentence - its start again; Left twice quickly - the sentence
+  before; paused - the sentence lit, the page following, Play from it;
+  Left at a chapter's first sentence - the chapter before, its last
+  sentence; the Home screen's name "epubunum" (tvOS may keep the old name
+  until the app is installed again).
+
+## Zip 19 (on top of zip 18): the page's menu starts with Play / Pause
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/PageMenu.swift,
+Version.swift (19); CLAUDE.md, README.md.
+- Owner 19:55: "make the first line of the menu "Play" (if not playing)
+  of "Pause" (if playing)".
+- PageMenu.Row.play first (the menu opens on it): "Play" / "Pause" by
+  BookModel.playing; Select closes the menu and plays / pauses
+  (togglePlay); "no audio in this chapter" beside it in a chapter with
+  no media overlay. Back to the book second.
+- TO SEE: Select on the page - the menu on "Play" (paused) or "Pause"
+  (playing); Select again - closed, playing / paused.
+
+## Zip 20 (on top of zip 19): Highlight type (All / Trailing) and Highlight word (On / Off)
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/ReaderSettings.swift,
+PageMenu.swift, BookModel.swift, BookView.swift, Version.swift (20);
+CLAUDE.md, README.md.
+- Owner 19:58: "We're missing the extra highlight options" - the other
+  readers' MENU_HIGH_TYPE / MENU_HIGH_WORD (uMain's SetHighlight /
+  ShowReadHighlight; uReaderSettings' HighTrailing, HighWord).
+- ReaderSettings: highlightTrailing (false = All), highlightWord (true =
+  On), kept in "settings" as highlightTrailing / highlightWord (the
+  other readers' EpubReader.json names).
+- BookModel.light: Trailing = the phrase / sentence's clips from its
+  first up to the word only (the other readers' Last := ALast).
+- BookView: Highlight word Off = the unit's colour is the word's (the
+  whole phrase / sentence in one colour - the other readers' "one colour:
+  the word's").
+- PageMenu: rows Highlight type ("All" / "Trailing") and Highlight word
+  ("On" / "Off") after Highlight; Left / Right or Select toggle; faded
+  (40 %, no < >, nothing changes) while Highlight is Word.
+- TO SEE: Highlight Sentence, type Trailing - the blue from the
+  sentence's start up to the word, growing as it reads; Highlight word
+  Off - the sentence all brown (dark) / amber (light), no separate word;
+  with Highlight Word both rows faded.
+
+## Zip 21 (on top of zip 20): the library's menu - a book's (Select held) and the library's own (Menu)
+NO PROJECT CHANGE. Files: NEW ReaderTVOS/ReaderTVOS/LibraryMenu.swift,
+MenuPanel.swift; LibraryView.swift, ContentView.swift, PageMenu.swift,
+ReaderSettings.swift, BookModel.swift, Version.swift (21); CLAUDE.md,
+README.md.
+- Owner 19:55: "How do you get to the menu on the Library screen?";
+  20:03 "continue" (to the plan offered: Select held on a cover = its
+  menu, a Menu button = the library's rows).
+- As Epubunum zip 447 (the library's menu): no faded rows. A BOOK'S
+  MENU (LongPressGesture 0.5 s, simultaneous with the card's Button):
+  title = the book's (" - unavailable" when it cannot be read now), Open
+  book (only when available and readable), Get books from BookManager.
+  Remove the copy comes with step 6; Cover of this book is not here (no
+  covers to choose from on the TV yet). THE LIBRARY'S MENU (a Menu
+  button beside Get books from BookManager, in the empty library too):
+  Library order (Recent / Title / Author - the other readers'
+  TLibrarySort without Year and Genre; "librarySort" in "settings" with
+  their keys), Text size, Speed, Book storage ("N.NN GB free"), About
+  ("epubunum 0.0.N"), Get books from BookManager. Dark mode and Controls
+  are not rows here (the page follows the TV's appearance; the remote
+  has no controls page).
+- Recent: BookModel.open keeps the time in UserDefaults "opened" (book
+  name -> seconds); never opened = after, by title.
+- LibraryMenuView: MenuPanel (the page menu's look, shared now - MenuRow
+  / MenuPanel in MenuPanel.swift; PageMenuView uses them) with its own
+  RemoteInput (the panel takes the focus; the library is disabled under
+  it); Back or Play / Pause closes; the focus goes back to the cover (or
+  the Menu button) it came from (@FocusState). A cover's press let go
+  just after the menu closes (0.7 s) opens nothing.
+- TO SEE: hold Select on a cover - its menu, its title; Open book opens
+  it; Back - the cover still has the focus. Menu - the library's rows;
+  Library order Title / Author / Recent re-orders the grid at once. Not
+  known until it runs: whether the card Button and the LongPressGesture
+  get on (a short press must still open the book; a hold must not open
+  it as well) - the log's "library: held ..." says the hold was seen.
+
+## Zip 22 (on top of zip 21): a book plays as soon as it is opened
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookModel.swift,
+Version.swift (22); CLAUDE.md, README.md.
+- Owner 20:11: "make the default action on entering a book to play
+  automatically. For a newly opened book this is just the start, for one
+  that's in-progress it's highlighted word. This should apply to all
+  existing Delphi apps as well" - Epubunum zip 460 for those.
+- BookModel.opened: playWhenShown = true when the book has any chapter
+  read aloud, so chapterRead's play() runs once the chapter is there:
+  from the word lit (the place kept - play() starts at the lit word on
+  the cursor's block), else the cursor's block. A book with no place
+  kept opens at its FIRST CHAPTER WITH A MEDIA OVERLAY (it was the first
+  chapter: a title page with text but no audio would not play - the
+  other readers play the book's first clip). Logged "book: plays when
+  shown - from the word it was left at" / "from the start".
+- TO SEE: a book read before - its word lit, the voice at once; a new
+  book - its first narrated chapter, from its start; Back, open again -
+  playing from where it stopped.
+
+## Zip 23 (on top of zip 22): Now Playing - Control Centre's player; the book plays on in the background
+NO PROJECT CHANGE (UIBackgroundModes is a key in ReaderTVOS-Info.plist,
+merged as before; NowPlaying.swift is picked up by the synchronised
+folder). Files: NEW ReaderTVOS/ReaderTVOS/NowPlaying.swift;
+ReaderTVOS/ReaderTVOS-Info.plist, ReaderTVOS/ReaderTVOS/BookModel.swift,
+AudioPlayer.swift, Version.swift (23); CLAUDE.md, README.md.
+- Owner 20:27 "Continue with AppleTV" - step 5's last piece (as the
+  iPad's lock screen, Epubunum zips 439 - 440).
+- NowPlaying: MPRemoteCommandCenter's play / pause / togglePlayPause /
+  nextTrack / previousTrack taken at the first play (logged "now
+  playing: ... taken"), each logged and handed to BookModel.remote
+  (next / previous = sentence(1 / -1), as the other readers);
+  skipForward / skipBackward / seekForward / seekBackward /
+  changePlaybackPosition OFF (a place in another chapter would need that
+  chapter read first - the iPad's bar drag is not here). MPNowPlaying-
+  InfoCenter: title, artist (the author), album = "Chapter i of N",
+  duration (the audio file's, once known), elapsed, rate (0 paused),
+  media type audio, the artwork from CoverStore's cover (made once a
+  book, in a nonisolated function - MediaPlayer asks for the picture off
+  the main queue). Cleared when the book closes.
+- BookModel: told on every play / pause (playing's didSet), seek
+  (startClip, with the clip's begin), speed, a chapter read on without a
+  seek, and once when the file's length becomes known (tick); otherwise
+  tvOS moves the place on by itself from the rate.
+- playing's didSet also sets isIdleTimerDisabled = playing (or the link
+  panel open): no screen saver over a read-along while it plays; paused
+  or closed, tvOS's own timer again.
+- UIBackgroundModes = audio: the book plays on after Home / the TV
+  button (as the iPad: the Delphi reader's UIBackgroundModes=audio);
+  Control Centre pauses or steps it.
+- AudioPlayer: time (the player's current time) and duration (the item's,
+  0 until known).
+- TO SEE: play a book, hold the TV button - Control Centre's player with
+  the title, chapter and cover, the place moving; its pause / play and
+  the skip buttons (a sentence); Home while playing - the voice goes on,
+  back in the app the page where the voice is; leave it playing 10+
+  minutes - no screen saver; paused - the screen saver comes as usual.
+  Not known until it runs: whether tvOS shows "next / previous track"
+  buttons for a spoken-audio item, and the artwork closure under the
+  main-actor default (a crash in MediaPlayer's queue = that).
+
+## Zip 24 (on top of zip 23): Up from any cover reaches the library's buttons
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/LibraryView.swift,
+Version.swift (24); CLAUDE.md.
+- Owner 20:42: "The menu button at top can only be reached from the books
+  to the right of the screen at the top. The left ones can't go UP to
+  menu/Get Books" - the focus engine moves only to what lies above.
+- The title row is a .focusSection(): focus moving into it from any
+  side lands on its nearest button.
+- TO SEE: from the top row's first cover, Up - Get books from BookManager
+  (or Menu) takes the focus; Down - back to the covers.
+
+## Zip 25 (on top of zip 24): Down from the buttons goes back to the cover it came from
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/LibraryView.swift,
+Version.swift (25); CLAUDE.md.
+- Owner 20:44: "When going up it should remember where Down was - going
+  up from left most lands you on a book to the right".
+- lastCover: the book id that had the focus last (onChange of the
+  @FocusState; the Menu button not counted). The grid's ScrollView is a
+  .focusSection() with .defaultFocus($focused, lastCover, priority:
+  .userInitiated) - focus coming into it by the user goes to that cover.
+- TO SEE: the top row's first cover, Up (a button), Down - the first cover
+  again; the same from the third. Not known until it runs: whether
+  .userInitiated default focus applies to a move into a focus section
+  (else the next zip moves the focus by hand on Down from the buttons).
+
+Last number used: 25

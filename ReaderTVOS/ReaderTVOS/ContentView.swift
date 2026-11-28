@@ -3,12 +3,14 @@
 import SwiftUI
 
 /// The window's content: the open book's page, else the library with the
-/// link panel over it when it is open.
+/// link panel or the library's menu over it when one is open.
 struct ContentView: View {
     /// The link (is its panel open?).
     private let link = LinkModel.shared
     /// The open book (is there one?).
     private let book = BookModel.shared
+    /// The library's menu (is it open?).
+    private let menu = LibraryMenu.shared
 
     /// The page, or the library and the panel over it.
     var body: some View {
@@ -17,9 +19,11 @@ struct ContentView: View {
         } else {
             ZStack {
                 LibraryView()
-                    .disabled(link.panelOpen)
+                    .disabled(link.panelOpen || menu.isOpen)
                 if link.panelOpen {
                     LinkPanelView()
+                } else if menu.isOpen {
+                    LibraryMenuView()
                 }
             }
         }

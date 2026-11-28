@@ -23,8 +23,31 @@ enum HighlightUnit: Int, CaseIterable {
     }
 }
 
+/// The library's order (the other readers' TLibrarySort: Recent, Title,
+/// Author - Year and Genre not yet, the package's dates and subjects are
+/// not read here).
+enum LibrarySort: String, CaseIterable {
+    /// The books opened last first, then the others by title.
+    case recent
+    /// By title.
+    case title
+    /// By author, then title.
+    case author
+
+    /// Its name in the menu.
+    var name: String {
+        switch self {
+        case .recent: return "Recent"
+        case .title: return "Title"
+        case .author: return "Author"
+        }
+    }
+}
+
 /// The reader's settings, kept between runs in UserDefaults "settings":
-/// the speed, the text size, the highlight. Main thread only.
+/// the speed, the text size, the highlight (its unit, All / Trailing, the
+/// word in its own colour - the other readers' HighUnit, HighTrailing,
+/// HighWord). Main thread only.
 @Observable
 final class ReaderSettings {
     /// The app's settings.
@@ -48,6 +71,20 @@ final class ReaderSettings {
     var highlight: HighlightUnit = .word {
         didSet { save() }
     }
+    /// The phrase / sentence lit only up to the word (Trailing), else all
+    /// of it (All).
+    var highlightTrailing = false {
+        didSet { save() }
+    }
+    /// The word over the phrase / sentence in its own colour (On), else the
+    /// whole of it in the word's colour (Off).
+    var highlightWord = true {
+        didSet { save() }
+    }
+    /// The library's order.
+    var librarySort: LibrarySort = .recent {
+        didSet { save() }
+    }
 
     /// Read back from UserDefaults.
     private init() {
@@ -61,12 +98,23 @@ final class ReaderSettings {
             if let value = kept["highlight"] as? Int, let unit = HighlightUnit(rawValue: value) {
                 highlight = unit
             }
+            if let value = kept["highlightTrailing"] as? Bool {
+                highlightTrailing = value
+            }
+            if let value = kept["highlightWord"] as? Bool {
+                highlightWord = value
+            }
+            if let value = kept["librarySort"] as? String, let sort = LibrarySort(rawValue: value) {
+                librarySort = sort
+            }
         }
     }
 
     /// Kept for the next run.
     private func save() {
-        UserDefaults.standard.set(["speed": Double(speed), "textSize": textSize, "highlight": highlight.rawValue],
+        UserDefaults.standard.set(["speed": Double(speed), "textSize": textSize, "highlight": highlight.rawValue,
+                                   "highlightTrailing": highlightTrailing, "highlightWord": highlightWord,
+                                   "librarySort": librarySort.rawValue],
                                   forKey: ReaderSettings.key)
     }
 
@@ -82,6 +130,14 @@ final class ReaderSettings {
     func stepSize(_ step: Int) {
         let at = ReaderSettings.sizes.firstIndex(of: textSize) ?? 3
         textSize = ReaderSettings.sizes[min(max(at + step, 0), ReaderSettings.sizes.count - 1)]
+    }
+
+    /// The next library order (1) or the one before (-1), round.
+    /// - Parameter step: 1 or -1.
+    func stepSort(_ step: Int) {
+        let all = LibrarySort.allCases
+        let at = all.firstIndex(of: librarySort) ?? 0
+        librarySort = all[(at + step + all.count) % all.count]
     }
 
     /// The next highlight (1) or the one before (-1), round.

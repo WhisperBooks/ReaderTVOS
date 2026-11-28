@@ -1,6 +1,7 @@
 // ReaderTVOS - epubunum's reader for the Apple TV.
 
 import Foundation
+import UIKit
 import Observation
 
 /// The open book as the page sees it: its package, the chapter shown, its
@@ -41,8 +42,15 @@ final class BookModel {
     private static let placesKey = "places"
     /// UserDefaults' key of the places' words (a book's text id read last).
     private static let placeIdsKey = "placeIds"
+    /// UserDefaults' key of when each book was last opened (the library's
+    /// Recent order): a book's name to seconds since 1970.
+    private static let openedKey = "opened"
     /// The place is kept at most this often while reading, seconds.
     private static let saveEvery: TimeInterval = 2
+    /// Sentence back within this long of the sentence's start (playing)
+    /// goes to the sentence before - else to this one's start (the other
+    /// readers' BACK_GRACE).
+    private static let backGrace = 1.5
 
     /// The book open (nil = the library is shown).
     private(set) var entry: LibraryEntry?
@@ -60,7 +68,8 @@ final class BookModel {
     private(set) var blocks: [TextBlock] = []
     /// Its media overlay's clips (none = no sound for it).
     private(set) var clips: [OverlayClip] = []
-    /// The block at the top of the page.
+    /// The block being read: the lit word's, or the one moved to by hand (its
+    /// line in the middle of the screen).
     private(set) var cursor = 0
     /// The text being read now - the word ("" = none: nothing lit).
     private(set) var currentId = ""
@@ -69,8 +78,16 @@ final class BookModel {
     private(set) var litIds: Set<String> = []
     /// The book's contents (the chapters' titles), placed in the book.
     private(set) var contents: [ContentsItem] = []
-    /// The sound is playing.
-    private(set) var playing = false
+    /// The sound is playing (the screen kept on while it does - a
+    /// read-along is watched; Now Playing told).
+    private(set) var playing = false {
+        didSet {
+            if playing != oldValue {
+                UIApplication.shared.isIdleTimerDisabled = playing || LinkModel.shared.panelOpen
+                nowPlaying()
+            }
+        }
+    }
 
     /// The book's ZIP while it is open.
     private var zip: ZipArchive?
@@ -102,6 +119,9 @@ final class BookModel {
     /// Light `pendingAt` when the chapter comes (the place: "the sentence
     /// lit, and Play starts there", as the other readers).
     private var pendingLight = false
+    /// A sentence back crossed into the chapter before: light its last
+    /// sentence when it comes.
+    private var pendingLastSentence = false
     /// Each clip's text (for the phrase / sentence it is in).
     private var clipText: [String] = []
     /// Each clip's phrase: the first and last clip of it.
@@ -115,11 +135,77 @@ final class BookModel {
     /// The sound.
     private let player = AudioPlayer()
 
+    /// Now Playing was told the audio file's length (else told again once
+    /// it is known).
+    private var nowDurationKnown = false
+
     /// Made once, by `shared`.
     private init() {
         player.onTime = { [weak self] time in
             self?.tick(time)
         }
+        NowPlaying.shared.onCommand = { [weak self] command in
+            self?.remote(command) ?? false
+        }
+    }
+
+    /// A command from Control Centre or the remote outside the app (Now
+    /// Playing): Play, Pause, Play / Pause, the next sentence, the one
+    /// before.
+    /// - Parameter command: the command.
+    /// - Returns: it could be done (a book open).
+    private func remote(_ command: NowPlaying.Command) -> Bool {
+        guard isOpen, !clips.isEmpty else { return false }
+        switch command {
+        case .play:
+            if !playing {
+                play()
+            }
+        case .pause:
+            if playing {
+                togglePlay()
+            }
+        case .toggle:
+            togglePlay()
+        case .next:
+            sentence(1)
+        case .previous:
+            sentence(-1)
+        }
+        return true
+    }
+
+    /// Tells Now Playing after a seek (the player's own time is the one
+    /// before until the seek is done).
+    /// - Parameter seconds: where the sound goes.
+    private func nowPlayingAt(_ seconds: Double) {
+        guard let entry else { return }
+        let covers = CoverStore.shared
+        let duration = player.duration
+        nowDurationKnown = duration > 0
+        NowPlaying.shared.show(title: title, author: covers.meta[entry.id]?.author ?? "",
+                               chapter: "Chapter \(chapter + 1) of \(chapters.count)", coverKey: entry.id,
+                               cover: covers.image(entry.id), duration: duration, elapsed: seconds,
+                               rate: playing ? ReaderSettings.shared.speed : 0)
+    }
+
+    /// Tells Now Playing what plays and where (the title, the author, the
+    /// chapter, the cover, the place in the audio file, the speed or 0
+    /// when paused); nothing when no book is open.
+    private func nowPlaying() {
+        guard let entry, !clips.isEmpty || playing else {
+            if entry == nil {
+                NowPlaying.shared.clear()
+            }
+            return
+        }
+        let covers = CoverStore.shared
+        let duration = player.duration
+        nowDurationKnown = duration > 0
+        NowPlaying.shared.show(title: title, author: covers.meta[entry.id]?.author ?? "",
+                               chapter: "Chapter \(chapter + 1) of \(chapters.count)", coverKey: entry.id,
+                               cover: covers.image(entry.id), duration: duration, elapsed: player.time,
+                               rate: playing ? ReaderSettings.shared.speed : 0)
     }
 
     /// A book is open.
@@ -135,6 +221,9 @@ final class BookModel {
         stopSound()
         generation += 1
         let mine = generation
+        var opened = BookModel.openedTimes()
+        opened[book.id] = Date().timeIntervalSince1970
+        UserDefaults.standard.set(opened, forKey: BookModel.openedKey)
         entry = book
         self.source = source
         contents = []
@@ -146,6 +235,7 @@ final class BookModel {
         clips = []
         chapter = 0
         cursor = 0
+        pendingLastSentence = false
         currentId = ""
         zip = nil
         audioURLs = [:]
@@ -198,6 +288,7 @@ final class BookModel {
         debugLog("book: closed " + book.book.fileName + " at chapter \(chapter + 1) of \(chapters.count)")
         generation += 1
         entry = nil
+        NowPlaying.shared.clear()
         zip = nil
         source = nil
         blocks = []
@@ -221,6 +312,81 @@ final class BookModel {
         show(next, step: step)
     }
 
+    /// The sentence before (-1) or after (1) the one being read - the
+    /// remote's Left / Right (owner 19:47). As the other readers' sentence
+    /// back / on: on = the next sentence's start, always forward; back =
+    /// this sentence's start, or the one before when at its start (playing:
+    /// within 1.5 s of it). Past the chapter's last sentence = the next
+    /// chapter's start; back from its first = the chapter before, at its
+    /// last sentence. Playing, it plays from there; paused, the sentence is
+    /// lit and Play starts there. Nothing lit = the first clip at or after
+    /// the cursor's block lit. A chapter with no media overlay: the chapter.
+    /// - Parameter step: -1 or 1.
+    func sentence(_ step: Int) {
+        guard busy.isEmpty, !chapters.isEmpty else { return }
+        guard !clips.isEmpty else {
+            go(step)
+            return
+        }
+        guard litIndex >= 0, litIndex < clips.count else {
+            let first = clips.firstIndex { (blockOf[$0.textId] ?? -1) >= cursor } ?? clips.count - 1
+            goClip(first, step > 0 ? "on" : "back")
+            return
+        }
+        let current = litIndex
+        let start = sentenceStart(current)
+        if step > 0 {
+            let end = current < sentenceOf.count ? sentenceOf[current].upperBound : current
+            guard end + 1 < clips.count else {
+                if chapter + 1 < chapters.count {
+                    debugLog("sound: sentence on - past chapter \(chapter + 1)'s last: the next chapter")
+                    go(1)
+                }
+                return
+            }
+            goClip(end + 1, "on")
+            return
+        }
+        let atStart: Bool
+        if playing, audioURLs[clips[start].audio] == player.url, !player.url.isEmpty {
+            atStart = lastTime - clips[start].begin < BookModel.backGrace
+        } else {
+            atStart = current <= start
+        }
+        if !atStart {
+            goClip(start, "back")
+        } else if start > 0 {
+            goClip(sentenceStart(start - 1), "back")
+        } else if chapter > 0 {
+            debugLog("sound: sentence back - before chapter \(chapter + 1)'s first: the chapter before, at its last")
+            pendingLastSentence = true
+            go(-1)
+        }
+    }
+
+    /// The first clip of a clip's sentence.
+    /// - Parameter index: the clip.
+    /// - Returns: its sentence's first clip.
+    private func sentenceStart(_ index: Int) -> Int {
+        index < sentenceOf.count ? sentenceOf[index].lowerBound : index
+    }
+
+    /// Goes to a clip by hand: playing, it plays from there; paused, it is
+    /// lit (Play starts there) and the place kept.
+    /// - Parameters:
+    ///   - index: the clip.
+    ///   - why: "on" or "back" (the log).
+    private func goClip(_ index: Int, _ why: String) {
+        debugLog("sound: sentence " + why + " - clip \(index + 1) of \(clips.count) (" + clips[index].textId + ")")
+        if playing {
+            startClip(index)
+        } else {
+            clipIndex = index
+            light(index)
+            savePlace(force: true)
+        }
+    }
+
     /// Goes to a contents entry; the sound goes on there when it was
     /// playing.
     /// - Parameter item: the entry.
@@ -239,6 +405,7 @@ final class BookModel {
     func speedChanged() {
         player.rate = ReaderSettings.shared.speed
         debugLog(String(format: "sound: speed %.1fx", ReaderSettings.shared.speed))
+        nowPlaying()
     }
 
     /// The highlight changed (the menu): the clip lit again with it.
@@ -278,14 +445,14 @@ final class BookModel {
         }
     }
 
-    /// Plays from the first clip at or after the block at the top of the
-    /// page.
+    /// Plays from the first clip at or after the cursor's block (the one
+    /// in the middle of the screen).
     func play() {
         guard !clips.isEmpty else {
             debugLog("sound: chapter \(chapter + 1) has no media overlay - nothing to play")
             return
         }
-        // the word lit (the place kept, a pause) when it is on the page's top
+        // the word lit (the place kept, a pause) when it is on the cursor's
         // block; else the first clip at or after that block
         if !currentId.isEmpty, blockOf[currentId] == cursor,
            let lit = clips.firstIndex(where: { $0.textId == currentId }) {
@@ -307,11 +474,14 @@ final class BookModel {
         }
         player.load(address)
         player.rate = ReaderSettings.shared.speed
+        NowPlaying.shared.start()
         player.play(from: clip.begin)
         playing = true
         clipIndex = index
         litIndex = -1
         light(index)
+        // the place moved (a seek): Now Playing told
+        nowPlayingAt(clip.begin)
         debugLog("sound: playing from clip \(index + 1) of \(clips.count) (" + clip.textId +
             String(format: ", %.2f s)", clip.begin))
     }
@@ -328,6 +498,10 @@ final class BookModel {
     private func tick(_ time: Double) {
         lastTime = time
         guard playing, clipIndex < clips.count else { return }
+        // the file's length comes after it starts: Now Playing told once
+        if !nowDurationKnown, player.duration > 0 {
+            nowPlaying()
+        }
         // the last clip of this file begun by now
         var index = clipIndex
         while index + 1 < clips.count, clips[index + 1].audio == clips[index].audio,
@@ -375,6 +549,8 @@ final class BookModel {
             currentId = ""
             debugLog("sound: chapter \(chapter + 1) - read on without a seek" +
                 String(format: " (its first clip at %.2f s, the sound at %.2f s)", first.begin, lastTime))
+            // the chapter's name in Now Playing
+            nowPlaying()
         } else {
             startClip(0)
         }
@@ -395,7 +571,9 @@ final class BookModel {
             around = index < sentenceOf.count ? sentenceOf[index] : nil
         }
         if let around {
-            litIds = Set(clips[around].map(\.textId))
+            // Trailing: only up to the word (the other readers' HighTrailing)
+            let last = ReaderSettings.shared.highlightTrailing ? min(index, around.upperBound) : around.upperBound
+            litIds = Set(clips[around.lowerBound...max(last, around.lowerBound)].map(\.textId))
         } else {
             litIds = []
         }
@@ -406,7 +584,7 @@ final class BookModel {
     }
 
     /// Keeps the place: the chapter, and the word lit (else the first clip
-    /// on the page's top block).
+    /// on the cursor's block).
     /// - Parameter force: now (else at most every 2 s).
     private func savePlace(force: Bool) {
         guard let book = entry, !chapters.isEmpty, busy.isEmpty else { return }
@@ -492,10 +670,16 @@ final class BookModel {
         let read = list.filter { !$0.overlay.isEmpty }.count
         debugLog("book: " + book.book.fileName + " open - \(list.count) chapter(s), \(read) read aloud, " +
             "\(items.count) in the contents (\(calls) call(s), " + took + ")")
-        let kept = BookModel.places()[book.id] ?? 0
+        // a book read before: its chapter, the word lit; a new one: the first
+        // chapter read aloud (its start - the other readers' first clip)
+        let kept = BookModel.places()[book.id] ?? (list.firstIndex { !$0.overlay.isEmpty } ?? 0)
         let ids = UserDefaults.standard.dictionary(forKey: BookModel.placeIdsKey) as? [String: String] ?? [:]
         pendingAt = ids[book.id] ?? ""
         pendingLight = !pendingAt.isEmpty
+        // it plays at once (owner 20:11: "the default action on entering a
+        // book to play automatically") - from the word lit, else the start
+        playWhenShown = read > 0
+        debugLog("book: plays when shown - " + (pendingLight ? "from the word it was left at" : "from the start"))
         show(min(max(kept, 0), list.count - 1), step: 1)
     }
 
@@ -594,8 +778,15 @@ final class BookModel {
         currentId = ""
         litIds = []
         blockOf = [:]
+        // each clip's text, and the text after it up to the next clip (a
+        // word's clip covers the word, not the comma or full stop after it
+        // - those end its phrase / sentence: owner 19:04, "Phrase and
+        // Sentence highlight the same text")
+        let clipIds = Set(overlay.map(\.textId))
         var textOf: [String: String] = [:]
+        var after: [String: String] = [:]
         for block in read {
+            var lastClip = ""
             for segment in block.segments {
                 for id in segment.ids {
                     if blockOf[id] == nil {
@@ -603,18 +794,33 @@ final class BookModel {
                     }
                     textOf[id, default: ""] += segment.text
                 }
+                if let clip = segment.ids.first(where: { clipIds.contains($0) }) {
+                    lastClip = clip
+                } else if !lastClip.isEmpty {
+                    after[lastClip, default: ""] += segment.text
+                }
             }
         }
-        clipText = overlay.map { textOf[$0.textId] ?? "" }
+        clipText = overlay.map { (textOf[$0.textId] ?? "") + (after[$0.textId] ?? "") }
         makeUnits()
         litIndex = -1
         // where the reader goes in it: the place kept (the word lit), a
         // contents entry's element, else its start
         let at = pendingAt
         let lightIt = pendingLight
+        let lastSentence = pendingLastSentence
         pendingAt = ""
         pendingLight = false
-        if !at.isEmpty, let block = blockOf[at] {
+        pendingLastSentence = false
+        if lastSentence, !overlay.isEmpty {
+            // a sentence back from the next chapter's first: this one's last
+            let start = sentenceStart(overlay.count - 1)
+            if let block = blockOf[overlay[start].textId] {
+                cursor = block
+            }
+            clipIndex = start
+            light(start)
+        } else if !at.isEmpty, let block = blockOf[at] {
             cursor = block
             if lightIt, let clip = overlay.firstIndex(where: { $0.textId == at }) {
                 clipIndex = clip
@@ -649,6 +855,13 @@ final class BookModel {
             return "audio/aac"
         }
         return "audio/mp4"
+    }
+
+    /// When each book was last opened: a book's name to seconds since 1970
+    /// (none = never here).
+    /// - Returns: the times.
+    static func openedTimes() -> [String: Double] {
+        UserDefaults.standard.dictionary(forKey: openedKey) as? [String: Double] ?? [:]
     }
 
     /// The places kept: a book's name to its chapter.
