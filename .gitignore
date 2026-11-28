@@ -1,2 +1,17 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive/
 
+# Swift Package Manager (none used; kept out if ever made)
+.swiftpm/
+.build/
 
+# macOS
+.DS_Store
