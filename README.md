@@ -13,25 +13,31 @@ things, and talks to BookManager the same way: see Epubunum's
 
 ## The project
 
-`ReaderTVOS/ReaderTVOS.xcodeproj` (Xcode 27; target and scheme
-ReaderTVOS; bundle `com.epubunum.reader`, the same as the iPhone / iPad
-app, so one purchase covers both). The oldest tvOS is 26: the Apple TV
-4K of 2017 stops there. Open it in Xcode, choose the Apple TV as the run
-destination, Product > Run.
+`ReaderTVOS/ReaderTVOS.xcodeproj` (Xcode 27): the app's target and
+scheme ReaderTVOS (bundle `com.epubunum.reader`, the same as the iPhone /
+iPad app, so one purchase covers both; "epubunum" on the Home screen)
+and its Top Shelf extension TopShelf (embedded in the app; the App Group
+`group.com.epubunum.reader` shared by both). The oldest tvOS is 26: the
+Apple TV 4K of 2017 stops there. Open it in Xcode, choose the scheme
+**ReaderTVOS** (not TopShelf) and the Apple TV as the run destination,
+Product > Run.
 
 ## Where things are
 
 - `ReaderTVOS/ReaderTVOS/` - the app's Swift sources (folder-synchronised:
   a file added there is built).
-- `ReaderTVOS/ReaderTVOS-Info.plist` - the Info.plist keys Xcode's
-  settings cannot hold (Bonjour, the local network), merged into the
-  generated one.
+- `ReaderTVOS/TopShelf/` - the Top Shelf extension (Continue reading).
+- `ReaderTVOS/ReaderTVOS-Info.plist` - the app's own Info.plist keys
+  (the name, the Top Shelf's address, Bonjour, the local network,
+  background audio, the launch screen, the encryption answer), merged
+  into the one Xcode generates (the target's Info.plist File setting).
 - `ReaderTVOS/ReaderTVOS/LaunchScreen.storyboard` - what tvOS shows while
   the app starts (the navy and the logo).
 - `tools/make_tvos_icons.py` - makes the icon's layers, the Top Shelf
   images and the launch logo (Pillow): `python3 tools/make_tvos_icons.py` from the repository
   root.
-- `CLAUDE.md` - the working rules, the plan, where it stands.
+- `CLAUDE.md` - the working rules, the plan, where it stands;
+  `archive/CLAUDE.001` - its history (zips 01 - 25).
 
 ## Finding BookManager
 
@@ -58,8 +64,8 @@ between runs: while BookManager is away they show faint, "Unavailable".
 title at the top; Open book when it can be read now, Get books from
 BookManager). The Menu button at the top opens the library's own menu:
 Library order (Recent - opened here last first -, Title, Author), Text
-size, Speed, Book storage (the free space), About (the version), Get
-books from BookManager. Up / Down choose, Left / Right change a value,
+size, Speed, Play in the background, Book storage (the free space),
+About (the version), Get books from BookManager. Up / Down choose, Left / Right change a value,
 Select chooses, Back closes.
 
 ## Covers
@@ -112,10 +118,15 @@ or the Phrase / Sentence it is in lit in its own colour with the word
 over it), Highlight type (All of the phrase / sentence, or Trailing:
 only up to the word), Highlight word (On: the word in its own colour;
 Off: the phrase / sentence all in the word's colour) - the last two
-faded with Word - and Library. Up / Down choose, Left / Right change a
+faded with Word -, Play in the background and Library. A new install
+reads with Sentence, All and the word On. Up / Down choose, Left / Right change a
 value, Back closes. The settings are kept between runs.
 
 ## Debug log
 
 `Library/Caches/EpubUnum/EpubReader-debug.log` in the app's container
 (the run before as `.old`), and Xcode's console while it runs from Xcode.
+From the Apple TV to the Mac (the device's id from `xcrun devicectl list
+devices`):
+
+    xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier com.epubunum.reader --source Library/Caches/EpubUnum/EpubReader-debug.log --destination ~/Desktop/EpubReader-debug.log

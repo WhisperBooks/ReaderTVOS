@@ -231,6 +231,9 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   (Continue reading), Info.plist, TopShelf.entitlements (the App Group).
 - ReaderTVOS/ReaderTVOS/ReaderTVOS.entitlements - the App Group
   group.com.epubunum.reader.
+- ReaderTVOS.xcodeproj/xcshareddata/xcschemes - the schemes ReaderTVOS
+  (the one to run) and TopShelf (only to debug the extension: Xcode asks
+  which app hosts it - Top Shelf), shared since the push e61a738.
 - Info.plist is GENERATED (GENERATE_INFOPLIST_FILE, INFOPLIST_KEY_*
   settings) AND merged with `ReaderTVOS/ReaderTVOS-Info.plist` - the
   target's INFOPLIST_FILE = "ReaderTVOS-Info.plist" (in project.pbxproj
@@ -405,10 +408,10 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 
 ## Where it stands (2026-11-28 21:27, end of session 20)
 
-- THE REPOSITORY: the owner's push 7ae04cd "Add TopShelf" = zips 01 - 25
-  + the TopShelf target. Zips 26 - 29 delivered and built on top of it,
-  NOT YET PUSHED when this was written (26 - 28 seen running: the Top
-  Shelf opens books, the name, the launch screen; 29 delivered).
+- THE REPOSITORY: the owner's push e61a738 "Fully functional - bar learn
+  to read" = zips 01 - 30 + the shared schemes (xcshareddata/xcschemes:
+  ReaderTVOS, TopShelf) - checked 21:33, every file as delivered. Zip 31
+  (README, these lines) on top of it.
 - WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
   pairing, the streamed library with covers, reading with the sound and
   the highlight, the menus, Control Centre, the Top Shelf.
@@ -531,4 +534,14 @@ ReaderTVOS/ReaderTVOS/Version.swift (30).
   stands" and "Next" written again; the Info.plist paragraph says what
   zip 28 found; the sections of zips 01 - 25 moved to archive/CLAUDE.001.
 
-Last number used: 30
+## Zip 31 (on top of the push e61a738): the README brought up to date
+NO PROJECT CHANGE. Files: README.md, CLAUDE.md,
+ReaderTVOS/ReaderTVOS/Version.swift (31).
+- Owner 21:33 "pull + check both": the push e61a738 = zips 01 - 30 (all
+  as delivered) + the two shared schemes. The README lacked: the TopShelf
+  target and which scheme to run, the TopShelf folder, the Info.plist
+  file's keys, Play in the background in both menus, the new install's
+  Sentence / All / On, the log's devicectl command - added. "Where it
+  stands" says the push.
+
+Last number used: 31
