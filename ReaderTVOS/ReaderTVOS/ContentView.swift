@@ -1,21 +1,12 @@
-//
-//  ContentView.swift
-//  ReaderTVOS
-//
-//  Created by Simon Booth on 28/11/2026.
-//
+// ReaderTVOS - epubunum's reader for the Apple TV.
 
 import SwiftUI
 
+/// The window's content: the library (the page and the menus come later).
 struct ContentView: View {
+    /// The library.
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
+        LibraryView()
     }
 }
 

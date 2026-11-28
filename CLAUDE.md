@@ -38,14 +38,15 @@ here. The owner's working rules do, and they are copied below.
   corrected zip gets the next). The owner unzips into
   /Volumes/SN770/src/ReaderTVOS.
 - THE SUMMARY'S FIRST LINE says "NO PROJECT CHANGE", or names the
-  project file (`EpubReader.xcodeproj`) and what to do in Xcode. The
+  project file (`ReaderTVOS/ReaderTVOS.xcodeproj`) and what to do in
+  Xcode. The
   project uses Xcode's folder-synchronised groups, so a new .swift file
   dropped in the source folder is built without a project change. A
   setting, capability, Info.plist key or target change IS a project
   change. Where possible it is given as steps for the owner in Xcode,
   not as an edited project.pbxproj.
-- VERSIONS 0.0.N: every zip sets `Version.build` (EpubReader/Version.swift,
-  once the project exists) to its own number, and "Last number used" at
+- VERSIONS 0.0.N: every zip sets `Version.build`
+  (ReaderTVOS/ReaderTVOS/Version.swift) to its own number, and "Last number used" at
   the end of this file. The log's first line shows it. The project's
   MARKETING_VERSION / CURRENT_PROJECT_VERSION stay as Xcode made them
   until a store build.
@@ -58,9 +59,16 @@ here. The owner's working rules do, and they are copied below.
   downloaded (until the owner says otherwise).
 - ASCII-only sources. A doc comment (`///`) on every type, property and
   function.
-- Swift concurrency as Xcode's template sets it. UI on the main actor.
-  Network and file work off it. Nothing shared without an actor or a
-  lock.
+- Swift concurrency as Xcode's template set it: Swift 5 language mode,
+  SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor, approachable concurrency.
+  So EVERYTHING is on the main actor unless it says otherwise: a type or
+  function used from another thread is written `nonisolated` (DebugLog,
+  Version), and its shared state is behind a lock or in an actor.
+  Network and file work off the main actor.
+- A file's first line is `// ReaderTVOS - epubunum's reader for the Apple
+  TV.` - never Xcode's "Created by <name>" header
+  (ReaderTVOS.xcodeproj/xcshareddata/IDETemplateMacros.plist sets it for
+  files made in Xcode).
 - Never build a file name on disk from a path inside a book.
 - No absolute paths, user names, machine names or e-mail addresses in
   tracked files.
@@ -116,10 +124,14 @@ here. The owner's working rules do, and they are copied below.
   ZIP has).
 - XML: Foundation's XMLParser (OPF, NCX / nav, SMIL, XHTML).
 - Debugging works from Xcode on the Apple TV (unlike Delphi's PAServer).
+- THE OLDEST tvOS IS 26 (the target's TVOS_DEPLOYMENT_TARGET = 26.6; the
+  project-level 27.0 is overridden by it): the owner's Apple TV is the 4K
+  of 2017 (AppleTV6,2), which tvOS 27 dropped - it stays on 26. Anything
+  of tvOS 27 only goes behind `if #available(tvOS 27, *)`.
 
 ## The plan, in this order
 
-1. The Xcode project (the owner makes it - README's "Making the project"),
+1. The Xcode project (made 2026-11-28, pushed 7ff6226),
    then Version.swift, the debug log (Caches/EpubUnum/EpubReader-debug.log,
    the run before as .old, 8 MB cap, also to os_log) and an empty
    library screen.
@@ -143,14 +155,67 @@ here. The owner's working rules do, and they are copied below.
 
 Each step is built and run by the owner before the next.
 
+## The project (as Xcode made it, 2026-11-28)
+
+- `ReaderTVOS/ReaderTVOS.xcodeproj` - project, target and scheme
+  ReaderTVOS (the app's name on the Home screen: ReaderTVOS for now);
+  bundle com.epubunum.reader (the iPhone / iPad app's: Universal
+  Purchase); the owner's team; objectVersion 110, folder-synchronised.
+- `ReaderTVOS/ReaderTVOS/` - the sources (ReaderTVOSApp, ContentView,
+  LibraryView, DebugLog, Version) and Assets.xcassets (the app icon and
+  Top Shelf image sets, empty).
+- Info.plist is GENERATED (GENERATE_INFOPLIST_FILE, INFOPLIST_KEY_*
+  settings). An array key (NSBonjourServices, step 2) needs an Info.plist
+  file of our own merged with it: a project change, given as steps.
+
+## Learnt setting it up (keep)
+
+- Xcode's "Create Git repository" made a repository inside this one: git
+  pushed only a pointer (mode 160000). Fixed with `git rm --cached
+  ReaderTVOS`, `rm -rf ReaderTVOS/.git`, `git add ReaderTVOS`.
+- Pushing from an SSH session on the Mac: "failed to get: -25308" = the
+  login keychain is locked to SSH. `security unlock-keychain
+  ~/Library/Keychains/login.keychain-db` first (the Mac's password).
+  GitHub sign-in on the Mac is gh's (`gh auth login`, `gh auth
+  setup-git`).
+- The Apple TV for Xcode: Settings > Remotes and Devices > Remote App and
+  Devices on the TV, then Xcode's devices window (the run destination
+  menu > Manage Run Destinations... - this Xcode has no Window > Devices
+  entry), Pair, the code.
+
 ## Where it stands
 
-- 2026-11-28 16:43: the repository made (an empty .gitignore). Zip 01:
-  this file, README.md, .gitignore. Next: the owner makes the Xcode
-  project (README), pushes, and step 1 starts.
+- 2026-11-28 17:26: the blank project runs on the Apple TV; pushed
+  7ff6226 "Project files". Zip 02: step 1 (the version, the log, the
+  empty library). Next: step 2, the link.
 
 ## Zip 01 (on top of the push 64f2ae3 "Empty repo"): the rules and the plan
 NO PROJECT CHANGE (no project yet). Files: CLAUDE.md, README.md,
 .gitignore.
 
-Last number used: 01
+## Zip 02 (on top of the push 7ff6226): the version, the debug log, the empty library
+NO PROJECT CHANGE (the new files are picked up by the synchronised
+folder; IDETemplateMacros.plist is read by Xcode, not built). Files:
+NEW ReaderTVOS/ReaderTVOS/Version.swift, DebugLog.swift, LibraryView.swift,
+NEW ReaderTVOS/ReaderTVOS.xcodeproj/xcshareddata/IDETemplateMacros.plist;
+ReaderTVOS/ReaderTVOS/ReaderTVOSApp.swift, ContentView.swift; CLAUDE.md,
+README.md.
+- Version 0.0.2. DebugLog: Caches/EpubUnum/EpubReader-debug.log (.old =
+  the run before), HH:mm:ss.SSS a line, 8 MB a run, every line also to
+  unified logging (Xcode's console); lines before the start kept and
+  written after the header; any thread (nonisolated, a lock).
+  `debugLog("...")` is the call.
+- The header: "ReaderTVOS ... started <time>", "Version: 0.0.2", "Build:
+  <the program file's time>", "Device: AppleTV6,2 (Apple TV), tvOS
+  26.x", the bundle, the free space, where the log is. "app: active /
+  inactive / in the background" as the scene changes.
+- The library: "Library - no books yet" and the version at the top,
+  "No books yet", a line on BookManager, the button Get books from
+  BookManager (logs only). Play / Pause logged.
+- The template files' headers ("Created by ...") replaced.
+- TO SEE: Xcode's console shows the header lines at the start; the
+  button takes the focus and logs when pressed. Not known until it
+  builds: this is the first Swift written here unbuilt - the compiler's
+  errors, if any, come back as they are.
+
+Last number used: 02
