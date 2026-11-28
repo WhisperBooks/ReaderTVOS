@@ -90,6 +90,11 @@ struct BookView: View {
                         }
                 }
             }
+            // a new chapter = new views: their frames are reported afresh
+            // (block ids are 0, 1, 2 ... in every chapter - a block whose
+            // frame was the same as the chapter before's never reported it,
+            // so the page waited for the sound: owner 22:39)
+            .id(chapter)
             .padding(.horizontal, 180)
             .padding(.vertical, 60)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,9 +117,15 @@ struct BookView: View {
         .onChange(of: book.cursor) { _, _ in
             centre(animated: !book.playing)
         }
-        .onChange(of: book.chapter) { _, _ in
-            geometry.lastY = -1
+        .onChange(of: book.chapter) { _, now in
+            // the new chapter starts at its top at once (the scroll view kept
+            // the chapter before's place - its end - until the sound lit a
+            // word: owner 22:39), then is centred on its word when there is
+            // one
+            position = ScrollPosition(edge: .top)
+            geometry.lastY = 0
             geometry.pending = true
+            debugLog("page: chapter \(now + 1) shown from its top")
             centre(animated: false)
         }
         .onChange(of: settings.textSize) { _, _ in

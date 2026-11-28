@@ -387,6 +387,9 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 - SwiftUI's onChange sees changes, never a view's first value: anything
   that must happen when a view appears with its state already set needs
   onAppear too (zip 16: the book opened at the chapter's start).
+- Views keyed by ids that repeat across content (the blocks 0, 1, 2 ... of
+  every chapter) are kept by SwiftUI, and onGeometryChange reports only
+  changes: the column takes .id(chapter) (zip 32).
 - Focus on tvOS moves only to what lies in the direction pressed: a row
   of buttons off to one side is a .focusSection(); a region that should
   give the focus back where it was takes .defaultFocus(..., priority:
@@ -544,4 +547,31 @@ ReaderTVOS/ReaderTVOS/Version.swift (31).
   Sentence / All / On, the log's devicectl command - added. "Where it
   stands" says the push.
 
-Last number used: 31
+## Zip 32 (on top of the push 41746b1): a new chapter shown from its top at once
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookView.swift,
+Version.swift (32); CLAUDE.md.
+- Owner 22:39: "When at the end of a chapter the text highlights to the
+  end then switches to the next chapter. The displayed page is, however,
+  positioned at the very end of the next chapter until audio starts when
+  it quickly corrects itself. It should ... display the very start of the
+  next chapter with audio coming in and highlighting a word either at the
+  start or very near the start".
+- Causes (the code; the device not said - asked): (1) the ScrollView kept
+  the chapter before's offset (its end), clamped to the new chapter's
+  end; (2) the blocks' ids are 0, 1, 2 ... in every chapter, so SwiftUI
+  kept the same views and onGeometryChange reported only frames that
+  CHANGED - a block placed exactly as before (a heading at the top)
+  never reported, placed() had emptied the frames for the new chapter,
+  and centre() waited (pending) until a word lit in another block.
+- Now: the column's VStack has .id(chapter) (new views, every frame
+  reported); onChange(of: chapter) sets position = ScrollPosition(edge:
+  .top) at once (logged "page: chapter N shown from its top"), then
+  centres as before (nothing lit = the cursor's block, 0 = the top).
+- RULE: views keyed by ids that repeat across content (blocks 0, 1, 2 in
+  every chapter) keep their geometry observers - give the container the
+  content's own id.
+- TO SEE: let a chapter play to its end - the next chapter's top shows at
+  once, its first words lit as the voice reaches them; the log "page:
+  chapter N shown from its top".
+
+Last number used: 32
