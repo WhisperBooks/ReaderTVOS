@@ -1,0 +1,659 @@
+// ReaderTVOS - epubunum's reader for the Apple TV.
+
+import Foundation
+import Observation
+
+/// The open book as the page sees it: its package, the chapter shown, its
+/// blocks of text and its media overlay's clips, the block at the top of
+/// the page, and the read-along - the sound played from BookManager's
+/// /slice (AudioPlayer), the clip being read lit and the page following it.
+/// Opened from the library (streamed from its BookManager); each chapter
+/// read when it is shown, off the main actor. The chapter a book was left
+/// at is kept between runs (UserDefaults "places"). Main thread only.
+@Observable
+final class BookModel {
+    /// A chapter: its document, and its media overlay ("" = none). Made off
+    /// the main actor while the book opens.
+    nonisolated struct Chapter: Sendable {
+        /// The XHTML's path in the ZIP.
+        var path: String
+        /// The SMIL's path in the ZIP ("" = no media overlay).
+        var overlay: String
+    }
+
+    /// An entry of the contents, placed in the book.
+    nonisolated struct ContentsItem: Sendable, Identifiable {
+        /// Its place in the contents.
+        var id: Int
+        /// Its title.
+        var title: String
+        /// Its depth (0 = the top).
+        var level: Int
+        /// The chapter it is in.
+        var chapter: Int
+        /// The element it points at ("" = the chapter's start).
+        var fragment: String
+    }
+
+    /// The app's one open book.
+    static let shared = BookModel()
+    /// UserDefaults' key of the places (a book's chapter).
+    private static let placesKey = "places"
+    /// UserDefaults' key of the places' words (a book's text id read last).
+    private static let placeIdsKey = "placeIds"
+    /// The place is kept at most this often while reading, seconds.
+    private static let saveEvery: TimeInterval = 2
+
+    /// The book open (nil = the library is shown).
+    private(set) var entry: LibraryEntry?
+    /// Its title.
+    private(set) var title = ""
+    /// It is being opened, or a chapter read: what is happening ("" = not).
+    private(set) var busy = ""
+    /// Why it cannot be read ("" = it can).
+    private(set) var problem = ""
+    /// The chapters (the spine's documents).
+    private(set) var chapters: [Chapter] = []
+    /// The chapter shown (its place in `chapters`).
+    private(set) var chapter = 0
+    /// Its blocks.
+    private(set) var blocks: [TextBlock] = []
+    /// Its media overlay's clips (none = no sound for it).
+    private(set) var clips: [OverlayClip] = []
+    /// The block at the top of the page.
+    private(set) var cursor = 0
+    /// The text being read now - the word ("" = none: nothing lit).
+    private(set) var currentId = ""
+    /// The phrase or sentence around it, lit pale (the Highlight setting;
+    /// empty = the word alone).
+    private(set) var litIds: Set<String> = []
+    /// The book's contents (the chapters' titles), placed in the book.
+    private(set) var contents: [ContentsItem] = []
+    /// The sound is playing.
+    private(set) var playing = false
+
+    /// The book's ZIP while it is open.
+    private var zip: ZipArchive?
+    /// Its bytes (and BookManager's address for /slice).
+    private var source: RemoteFile?
+    /// The audio files' addresses, by their path in the ZIP ("" = cannot be
+    /// played: `audioWhy` says why).
+    private var audioURLs: [String: String] = [:]
+    /// Why an audio file cannot be played, by its path.
+    private var audioWhy: [String: String] = [:]
+    /// Which block each text id is in.
+    private var blockOf: [String: Int] = [:]
+    /// The clip the time is looked for from (the one lit, or the first).
+    private var clipIndex = 0
+    /// The clip lit (-1 = none yet: the sound has not reached the first).
+    private var litIndex = -1
+    /// Play from the cursor when the chapter being read is shown (the
+    /// chapter changed by hand while playing).
+    private var playWhenShown = false
+    /// The sound went past the chapter's last clip and plays on: the next
+    /// chapter is being read, and is lit where the sound is when it comes
+    /// (no seek - owner 18:46: a word half said where the reader jumped).
+    private var playingOn = false
+    /// The sound's last time, seconds.
+    private var lastTime = 0.0
+    /// Where to go in the chapter being read (a text id: the place kept,
+    /// or a contents entry's element; "" = its start).
+    private var pendingAt = ""
+    /// Light `pendingAt` when the chapter comes (the place: "the sentence
+    /// lit, and Play starts there", as the other readers).
+    private var pendingLight = false
+    /// Each clip's text (for the phrase / sentence it is in).
+    private var clipText: [String] = []
+    /// Each clip's phrase: the first and last clip of it.
+    private var phraseOf: [ClosedRange<Int>] = []
+    /// Each clip's sentence: the first and last clip of it.
+    private var sentenceOf: [ClosedRange<Int>] = []
+    /// When the place was last kept.
+    private var savedAt = Date.distantPast
+    /// Counts the opens: an answer for a book closed meanwhile is dropped.
+    private var generation = 0
+    /// The sound.
+    private let player = AudioPlayer()
+
+    /// Made once, by `shared`.
+    private init() {
+        player.onTime = { [weak self] time in
+            self?.tick(time)
+        }
+    }
+
+    /// A book is open.
+    var isOpen: Bool { entry != nil }
+
+    /// Opens a book of the library at the chapter it was left at.
+    /// - Parameter book: the book.
+    func open(_ book: LibraryEntry) {
+        guard let source = StreamLibrary.shared.source(for: book) else {
+            debugLog("book: " + book.book.fileName + " - its BookManager is not on the network")
+            return
+        }
+        stopSound()
+        generation += 1
+        let mine = generation
+        entry = book
+        self.source = source
+        contents = []
+        title = CoverStore.shared.title(of: book)
+        busy = "Opening " + title + "..."
+        problem = ""
+        chapters = []
+        blocks = []
+        clips = []
+        chapter = 0
+        cursor = 0
+        currentId = ""
+        zip = nil
+        audioURLs = [:]
+        audioWhy = [:]
+        let start = Date()
+        debugLog("book: opening " + book.book.fileName)
+        Task.detached(priority: .userInitiated) {
+            var opened: ZipArchive?
+            var found: [Chapter] = []
+            var toc: [ContentsItem] = []
+            var why = ""
+            do {
+                let archive = try await ZipArchive(source: source)
+                let package = try await EpubPackage.read(archive)
+                opened = archive
+                for id in package.spine {
+                    guard let item = package.items[id], item.mediaType.contains("html") else { continue }
+                    let overlay = package.items[item.mediaOverlay]?.path ?? ""
+                    found.append(Chapter(path: item.path, overlay: overlay))
+                }
+                if found.isEmpty {
+                    why = "the book has no chapters"
+                }
+                // the contents, each entry placed in a chapter (one not in
+                // the reading order is left out)
+                for entry in await BookContents.read(archive, package) {
+                    guard let chapter = found.firstIndex(where: { $0.path == entry.path }) else { continue }
+                    toc.append(ContentsItem(id: toc.count, title: entry.title, level: entry.level, chapter: chapter,
+                                            fragment: entry.fragment))
+                }
+            } catch {
+                why = "\(error)"
+            }
+            let archive = opened
+            let list = found
+            let items = toc
+            let reason = why
+            let calls = source.callCount
+            await MainActor.run {
+                BookModel.shared.opened(mine, archive, list, items, reason, calls, start)
+            }
+        }
+    }
+
+    /// Closes the book: the library again.
+    func close() {
+        guard let book = entry else { return }
+        savePlace(force: true)
+        stopSound()
+        debugLog("book: closed " + book.book.fileName + " at chapter \(chapter + 1) of \(chapters.count)")
+        generation += 1
+        entry = nil
+        zip = nil
+        source = nil
+        blocks = []
+        clips = []
+        chapters = []
+        busy = ""
+        problem = ""
+        currentId = ""
+    }
+
+    /// The next chapter (1) or the one before (-1); the sound goes on in it
+    /// when it was playing.
+    /// - Parameter step: 1 or -1.
+    func go(_ step: Int) {
+        guard busy.isEmpty, !chapters.isEmpty else { return }
+        let next = chapter + step
+        guard next >= 0, next < chapters.count else { return }
+        let wasPlaying = playing
+        stopSound()
+        playWhenShown = wasPlaying
+        show(next, step: step)
+    }
+
+    /// Goes to a contents entry; the sound goes on there when it was
+    /// playing.
+    /// - Parameter item: the entry.
+    func go(to item: ContentsItem) {
+        guard busy.isEmpty, item.chapter < chapters.count else { return }
+        let wasPlaying = playing
+        stopSound()
+        playWhenShown = wasPlaying
+        pendingAt = item.fragment
+        pendingLight = false
+        debugLog("book: contents - \"" + item.title + "\" (chapter \(item.chapter + 1))")
+        show(item.chapter, step: 1)
+    }
+
+    /// The speed changed (the menu): heard at once.
+    func speedChanged() {
+        player.rate = ReaderSettings.shared.speed
+        debugLog(String(format: "sound: speed %.1fx", ReaderSettings.shared.speed))
+    }
+
+    /// The highlight changed (the menu): the clip lit again with it.
+    func highlightChanged() {
+        if litIndex >= 0, litIndex < clips.count {
+            light(litIndex)
+        }
+    }
+
+    /// Moves the page a block up (-1) or down (1); while playing, the sound
+    /// goes on from there.
+    /// - Parameter step: -1 or 1.
+    func move(_ step: Int) {
+        let next = min(max(cursor + step, 0), max(blocks.count - 1, 0))
+        guard next != cursor else { return }
+        cursor = next
+        if playing {
+            play()
+        } else {
+            // the word lit before is no longer the place
+            currentId = ""
+            litIds = []
+            litIndex = -1
+            savePlace(force: true)
+        }
+    }
+
+    /// Play / Pause.
+    func togglePlay() {
+        if playing {
+            player.pause()
+            playing = false
+            savePlace(force: true)
+            debugLog("sound: paused")
+        } else {
+            play()
+        }
+    }
+
+    /// Plays from the first clip at or after the block at the top of the
+    /// page.
+    func play() {
+        guard !clips.isEmpty else {
+            debugLog("sound: chapter \(chapter + 1) has no media overlay - nothing to play")
+            return
+        }
+        // the word lit (the place kept, a pause) when it is on the page's top
+        // block; else the first clip at or after that block
+        if !currentId.isEmpty, blockOf[currentId] == cursor,
+           let lit = clips.firstIndex(where: { $0.textId == currentId }) {
+            startClip(lit)
+            return
+        }
+        let start = clips.firstIndex { (blockOf[$0.textId] ?? -1) >= cursor } ?? 0
+        startClip(start)
+    }
+
+    /// Plays from a clip: its audio loaded when it is another file.
+    /// - Parameter index: the clip.
+    private func startClip(_ index: Int) {
+        let clip = clips[index]
+        guard let address = audioURLs[clip.audio], !address.isEmpty else {
+            debugLog("sound: " + clip.audio + " cannot be played - " + (audioWhy[clip.audio] ?? "not found"))
+            playing = false
+            return
+        }
+        player.load(address)
+        player.rate = ReaderSettings.shared.speed
+        player.play(from: clip.begin)
+        playing = true
+        clipIndex = index
+        litIndex = -1
+        light(index)
+        debugLog("sound: playing from clip \(index + 1) of \(clips.count) (" + clip.textId +
+            String(format: ", %.2f s)", clip.begin))
+    }
+
+    /// The sound's time: the clip being read lit, the page following it.
+    /// Within one audio file the sound plays straight through - never a
+    /// jump forward (a gap between two clips is the speaker's, and a
+    /// word's clip may end before the word does: owner 18:46, "a word is
+    /// half said then the next word starts"); only a clip in another file,
+    /// or one earlier in the file, is sought. Past the chapter's last clip
+    /// the sound plays on and the next chapter is read, lit where the sound
+    /// is when it comes.
+    /// - Parameter time: seconds in the audio.
+    private func tick(_ time: Double) {
+        lastTime = time
+        guard playing, clipIndex < clips.count else { return }
+        // the last clip of this file begun by now
+        var index = clipIndex
+        while index + 1 < clips.count, clips[index + 1].audio == clips[index].audio,
+              clips[index + 1].begin >= clips[index].begin, time >= clips[index + 1].begin - 0.02 {
+            index += 1
+        }
+        if time >= clips[index].begin - 0.02, index != litIndex {
+            clipIndex = index
+            light(index)
+        }
+        let clip = clips[index]
+        guard time >= clip.end - 0.02, index == litIndex else { return }
+        if index + 1 < clips.count {
+            let next = clips[index + 1]
+            // another file, or back in this one: sought
+            if next.audio != clip.audio || next.begin < clip.begin {
+                startClip(index + 1)
+            }
+            return
+        }
+        // the chapter's last clip read: the sound plays on, the next
+        // chapter is read
+        guard !playingOn, busy.isEmpty else { return }
+        if chapter + 1 < chapters.count {
+            debugLog("sound: chapter \(chapter + 1)'s end - the next read while the sound plays on")
+            playingOn = true
+            show(chapter + 1, step: 1)
+        } else {
+            player.pause()
+            playing = false
+            debugLog("sound: the book's end")
+        }
+    }
+
+    /// The next chapter came while the sound played on: lit where the sound
+    /// is - sought only when its first clip is in another file, or behind
+    /// the sound.
+    private func carryOn() {
+        playingOn = false
+        guard playing, let first = clips.first else { return }
+        let sameFile = audioURLs[first.audio] == player.url && !player.url.isEmpty
+        if sameFile, first.begin >= lastTime - 1 {
+            clipIndex = 0
+            litIndex = -1
+            currentId = ""
+            debugLog("sound: chapter \(chapter + 1) - read on without a seek" +
+                String(format: " (its first clip at %.2f s, the sound at %.2f s)", first.begin, lastTime))
+        } else {
+            startClip(0)
+        }
+    }
+
+    /// Lights a clip's text; the page follows it.
+    /// - Parameter index: the clip.
+    private func light(_ index: Int) {
+        litIndex = index
+        currentId = clips[index].textId
+        var around: ClosedRange<Int>?
+        switch ReaderSettings.shared.highlight {
+        case .word:
+            around = nil
+        case .phrase:
+            around = index < phraseOf.count ? phraseOf[index] : nil
+        case .sentence:
+            around = index < sentenceOf.count ? sentenceOf[index] : nil
+        }
+        if let around {
+            litIds = Set(clips[around].map(\.textId))
+        } else {
+            litIds = []
+        }
+        if let block = blockOf[currentId], block != cursor {
+            cursor = block
+        }
+        savePlace(force: false)
+    }
+
+    /// Keeps the place: the chapter, and the word lit (else the first clip
+    /// on the page's top block).
+    /// - Parameter force: now (else at most every 2 s).
+    private func savePlace(force: Bool) {
+        guard let book = entry, !chapters.isEmpty, busy.isEmpty else { return }
+        guard force || Date().timeIntervalSince(savedAt) >= BookModel.saveEvery else { return }
+        savedAt = Date()
+        var places = BookModel.places()
+        places[book.id] = chapter
+        UserDefaults.standard.set(places, forKey: BookModel.placesKey)
+        var word = currentId
+        if word.isEmpty {
+            word = clips.first(where: { (blockOf[$0.textId] ?? -1) >= cursor })?.textId ?? ""
+        }
+        var ids = UserDefaults.standard.dictionary(forKey: BookModel.placeIdsKey) as? [String: String] ?? [:]
+        ids[book.id] = word
+        UserDefaults.standard.set(ids, forKey: BookModel.placeIdsKey)
+    }
+
+    /// Each clip's phrase and sentence: a phrase ends at a mark of
+    /// punctuation (, ; : . ! ? or a dash - the other readers' EndsPhrase),
+    /// a sentence at . ! ? (quotes and brackets after them allowed); both
+    /// end with their block.
+    private func makeUnits() {
+        phraseOf = []
+        sentenceOf = []
+        var phraseStart = 0
+        var sentenceStart = 0
+        for index in clips.indices {
+            let text = index < clipText.count ? clipText[index] : ""
+            let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines
+                .union(CharacterSet(charactersIn: "\"'\u{201D}\u{2019})]")))
+            let last = trimmed.last
+            let blockEnds = index + 1 >= clips.count ||
+                blockOf[clips[index + 1].textId] != blockOf[clips[index].textId]
+            let sentenceEnds = blockEnds || last.map { ".!?".contains($0) } == true
+            let phraseEnds = sentenceEnds || last.map { ",;:\u{2014}\u{2013}-".contains($0) } == true
+            if phraseEnds {
+                for _ in phraseStart...index {
+                    phraseOf.append(phraseStart...index)
+                }
+                phraseStart = index + 1
+            }
+            if sentenceEnds {
+                for _ in sentenceStart...index {
+                    sentenceOf.append(sentenceStart...index)
+                }
+                sentenceStart = index + 1
+            }
+        }
+    }
+
+    /// Stops the sound, nothing lit.
+    private func stopSound() {
+        player.pause()
+        playing = false
+        playWhenShown = false
+        playingOn = false
+        litIndex = -1
+        currentId = ""
+        litIds = []
+    }
+
+    /// The book is open, or could not be.
+    /// - Parameters:
+    ///   - mine: the open it answers.
+    ///   - archive: the ZIP (nil = not opened).
+    ///   - list: the chapters.
+    ///   - why: why not, when it was not opened.
+    ///   - calls: the calls made, for the log.
+    ///   - start: when the open began.
+    private func opened(_ mine: Int, _ archive: ZipArchive?, _ list: [Chapter], _ items: [ContentsItem],
+                        _ why: String, _ calls: Int, _ start: Date) {
+        guard mine == generation, let book = entry else { return }
+        let took = String(format: "%.1f s", Date().timeIntervalSince(start))
+        guard let archive, why.isEmpty else {
+            busy = ""
+            problem = why
+            debugLog("book: " + book.book.fileName + " not opened - " + why + " (\(calls) call(s), " + took + ")")
+            return
+        }
+        zip = archive
+        chapters = list
+        contents = items
+        let read = list.filter { !$0.overlay.isEmpty }.count
+        debugLog("book: " + book.book.fileName + " open - \(list.count) chapter(s), \(read) read aloud, " +
+            "\(items.count) in the contents (\(calls) call(s), " + took + ")")
+        let kept = BookModel.places()[book.id] ?? 0
+        let ids = UserDefaults.standard.dictionary(forKey: BookModel.placeIdsKey) as? [String: String] ?? [:]
+        pendingAt = ids[book.id] ?? ""
+        pendingLight = !pendingAt.isEmpty
+        show(min(max(kept, 0), list.count - 1), step: 1)
+    }
+
+    /// Reads and shows a chapter - its text, its media overlay and where
+    /// its audio lies; one with no text (a cover page) is passed over in
+    /// the direction of `step`.
+    /// - Parameters:
+    ///   - index: the chapter.
+    ///   - step: 1 or -1 (which way to pass an empty one).
+    private func show(_ index: Int, step: Int) {
+        guard let archive = zip, let source, index >= 0, index < chapters.count else { return }
+        let mine = generation
+        let item = chapters[index]
+        let known = Set(audioURLs.keys).union(audioWhy.keys)
+        busy = "Reading chapter \(index + 1)..."
+        Task.detached(priority: .userInitiated) {
+            var read: [TextBlock] = []
+            var overlay: [OverlayClip] = []
+            var found: [String: String] = [:]
+            var why = ""
+            do {
+                read = XHTMLText.blocks(try await archive.data(item.path))
+                if !item.overlay.isEmpty {
+                    overlay = MediaOverlay.clips(try await archive.data(item.overlay),
+                                                 folder: EpubPackage.folder(of: item.overlay))
+                }
+            } catch {
+                why = "\(error)"
+            }
+            // where each audio file lies in the book: played from there
+            var whyNot: [String: String] = [:]
+            for audio in Set(overlay.map(\.audio)) where !known.contains(audio) {
+                guard let entry = archive.entries[audio] else {
+                    whyNot[audio] = "not in the book"
+                    continue
+                }
+                guard entry.method == 0 else {
+                    whyNot[audio] = "compressed in the book (only stored audio is played from BookManager yet)"
+                    continue
+                }
+                do {
+                    let offset = try await archive.dataOffset(entry)
+                    found[audio] = source.sliceURL(offset: offset, length: entry.size,
+                                                   type: BookModel.mediaType(audio))
+                } catch {
+                    whyNot[audio] = "\(error)"
+                }
+            }
+            let blocks = read
+            let clips = overlay
+            let urls = found
+            let reasons = whyNot
+            let reason = why
+            await MainActor.run {
+                BookModel.shared.chapterRead(mine, index, step, blocks, clips, urls, reasons, reason)
+            }
+        }
+    }
+
+    /// A chapter was read.
+    /// - Parameters:
+    ///   - mine: the open it belongs to.
+    ///   - index: the chapter.
+    ///   - step: which way an empty one is passed.
+    ///   - read: its blocks.
+    ///   - overlay: its clips.
+    ///   - urls: the audio files found, their /slice addresses.
+    ///   - whyNot: the audio files that cannot be played, why.
+    ///   - why: why not, when it could not be read.
+    private func chapterRead(_ mine: Int, _ index: Int, _ step: Int, _ read: [TextBlock],
+                             _ overlay: [OverlayClip], _ urls: [String: String], _ whyNot: [String: String],
+                             _ why: String) {
+        guard mine == generation, let book = entry else { return }
+        if !why.isEmpty {
+            debugLog("book: chapter \(index + 1) not read - " + why)
+        }
+        audioURLs.merge(urls) { old, _ in old }
+        audioWhy.merge(whyNot) { old, _ in old }
+        for (audio, address) in urls {
+            debugLog("sound: " + audio + " - played from BookManager (" + address.components(separatedBy: "&token=")[0] +
+                ")")
+        }
+        for (audio, reason) in whyNot {
+            debugLog("sound: " + audio + " cannot be played - " + reason)
+        }
+        // nothing to read in it: the next one that way
+        if read.isEmpty, index + step >= 0, index + step < chapters.count {
+            show(index + step, step: step)
+            return
+        }
+        busy = ""
+        chapter = index
+        blocks = read
+        clips = overlay
+        cursor = 0
+        currentId = ""
+        litIds = []
+        blockOf = [:]
+        var textOf: [String: String] = [:]
+        for block in read {
+            for segment in block.segments {
+                for id in segment.ids {
+                    if blockOf[id] == nil {
+                        blockOf[id] = block.id
+                    }
+                    textOf[id, default: ""] += segment.text
+                }
+            }
+        }
+        clipText = overlay.map { textOf[$0.textId] ?? "" }
+        makeUnits()
+        litIndex = -1
+        // where the reader goes in it: the place kept (the word lit), a
+        // contents entry's element, else its start
+        let at = pendingAt
+        let lightIt = pendingLight
+        pendingAt = ""
+        pendingLight = false
+        if !at.isEmpty, let block = blockOf[at] {
+            cursor = block
+            if lightIt, let clip = overlay.firstIndex(where: { $0.textId == at }) {
+                clipIndex = clip
+                light(clip)
+            }
+        }
+        savePlace(force: true)
+        _ = book
+        let matched = overlay.filter { blockOf[$0.textId] != nil }.count
+        debugLog("book: chapter \(index + 1) of \(chapters.count) - \(read.count) block(s), \(overlay.count) clip(s)" +
+            (overlay.isEmpty ? "" : " (\(matched) found in the text)"))
+        if playingOn {
+            carryOn()
+        } else if playWhenShown {
+            playWhenShown = false
+            play()
+        }
+    }
+
+    /// An audio file's media type, by its extension.
+    /// - Parameter path: its path.
+    /// - Returns: the type.
+    nonisolated private static func mediaType(_ path: String) -> String {
+        let lower = path.lowercased()
+        if lower.hasSuffix(".mp3") {
+            return "audio/mpeg"
+        }
+        if lower.hasSuffix(".wav") {
+            return "audio/wav"
+        }
+        if lower.hasSuffix(".aac") {
+            return "audio/aac"
+        }
+        return "audio/mp4"
+    }
+
+    /// The places kept: a book's name to its chapter.
+    /// - Returns: the places.
+    private static func places() -> [String: Int] {
+        UserDefaults.standard.dictionary(forKey: placesKey) as? [String: Int] ?? [:]
+    }
+}

@@ -1,0 +1,98 @@
+// ReaderTVOS - epubunum's reader for the Apple TV.
+
+import AVFoundation
+import CoreMedia
+import Foundation
+
+/// The book's sound: AVPlayer on BookManager's /slice address (the audio
+/// stored in the EPUB, played where it lies - HTTP ranges), the pitch kept
+/// when the speed changes. It tells the time about 20 times a second while
+/// it plays. Main thread only.
+final class AudioPlayer {
+    /// Told of the time while playing, seconds (about every 0.05 s).
+    var onTime: ((Double) -> Void)?
+
+    /// The player (nil until a file is loaded).
+    private var player: AVPlayer?
+    /// The periodic time observer's token.
+    private var observer: Any?
+    /// The address loaded ("" = none).
+    private(set) var url = ""
+    /// The speed (1 = as recorded); a change is heard at once while
+    /// playing.
+    var rate: Float = 1 {
+        didSet {
+            if let player, player.rate > 0 {
+                player.rate = rate
+            }
+        }
+    }
+
+    /// The audio session set for playback, once.
+    private static var sessionSet = false
+
+    /// Loads a file to play (nothing when it is loaded already).
+    /// - Parameter address: its address (/slice).
+    func load(_ address: String) {
+        guard address != url, let link = URL(string: address) else { return }
+        stop()
+        AudioPlayer.setSession()
+        url = address
+        let item = AVPlayerItem(url: link)
+        // the pitch kept at another speed
+        item.audioTimePitchAlgorithm = .timeDomain
+        let next = AVPlayer(playerItem: item)
+        next.automaticallyWaitsToMinimizeStalling = true
+        observer = next.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) {
+            [weak self] time in
+            MainActor.assumeIsolated {
+                self?.onTime?(time.seconds)
+            }
+        }
+        player = next
+    }
+
+    /// Goes to a time, then plays.
+    /// - Parameter seconds: where.
+    func play(from seconds: Double) {
+        guard let player else { return }
+        let rate = self.rate
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1000), toleranceBefore: .zero,
+                    toleranceAfter: .zero) { [weak player] done in
+            guard done else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    player?.rate = rate
+                }
+            }
+        }
+    }
+
+    /// Pauses.
+    func pause() {
+        player?.pause()
+    }
+
+    /// Stops and lets the file go.
+    func stop() {
+        if let observer, let player {
+            player.removeTimeObserver(observer)
+        }
+        observer = nil
+        player?.pause()
+        player = nil
+        url = ""
+    }
+
+    /// Playback for the whole app (once): the sound plays as a player's.
+    private static func setSession() {
+        guard !sessionSet else { return }
+        sessionSet = true
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            debugLog("sound: the audio session not set - \(error.localizedDescription)")
+        }
+    }
+}

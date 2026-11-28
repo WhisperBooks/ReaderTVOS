@@ -3,16 +3,17 @@
 import SwiftUI
 import UIKit
 
-/// The app: starts the debug log, shows the library, logs when it goes to
-/// the background and comes back.
+/// The app: starts the debug log, looks for BookManager, shows the library,
+/// logs when it goes to the background and comes back.
 @main
 struct ReaderTVOSApp: App {
     /// Active, inactive or in the background.
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Starts the debug log before anything else.
+    /// Starts the debug log before anything else, then looks for BookManager.
     init() {
         DebugLog.shared.start(header: ReaderTVOSApp.logHeader())
+        LinkModel.shared.start()
     }
 
     /// The one window: the library.
@@ -28,6 +29,7 @@ struct ReaderTVOSApp: App {
                 debugLog("app: inactive")
             case .background:
                 debugLog("app: in the background")
+                LinkModel.shared.appLeft()
             @unknown default:
                 debugLog("app: another state")
             }
@@ -74,16 +76,23 @@ struct ReaderTVOSApp: App {
         return name.isEmpty ? "unknown" : name
     }
 
-    /// The free space where the books will be kept (Caches).
-    /// - Returns: "N.NN GB free", or why not known.
+    /// The free space where the books will be kept (Caches), and the
+    /// disk's size. tvOS gives only this figure: the one that counts space
+    /// the system could purge (volumeAvailableCapacityForImportantUsage) is
+    /// not on tvOS.
+    /// - Returns: "N.NN GB free of N.NN GB", or why not known.
     static func freeSpaceText() -> String {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
             return "no Caches folder"
         }
-        guard let values = try? caches.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+        guard let values = try? caches.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey]),
               let free = values.volumeAvailableCapacity else {
             return "free space not known"
         }
-        return String(format: "%.2f GB free", Double(free) / 1_000_000_000)
+        var text = String(format: "%.2f GB free", Double(free) / 1_000_000_000)
+        if let total = values.volumeTotalCapacity {
+            text += String(format: " of %.2f GB", Double(total) / 1_000_000_000)
+        }
+        return text
     }
 }
