@@ -121,10 +121,10 @@ final class CoverStore {
     }
 
     /// The cover's file of a book: its name hashed (never a path from a
-    /// book or from BookManager).
+    /// book or from BookManager). The Top Shelf copies it (TopShelf).
     /// - Parameter name: the book's name.
     /// - Returns: the file.
-    private func coverFile(_ name: String) -> URL? {
+    func coverFile(_ name: String) -> URL? {
         let digest = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
         return folder?.appendingPathComponent(String(digest.prefix(32)) + ".jpg")
     }

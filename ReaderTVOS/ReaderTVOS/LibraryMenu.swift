@@ -7,9 +7,10 @@ import UIKit
 /// Select on a cover = that book's menu (its title as the menu's title -
 /// "... - unavailable" when it cannot be read now; Open book first, only
 /// when it can be; Get books from BookManager); the Menu button at the
-/// top = the library's own rows (Library order, Text size, Speed, Book
-/// storage, About, Get books from BookManager). No faded rows: a row that
-/// can do nothing is left out. Driven by its own RemoteInput (the panel
+/// top = the library's own rows (Library order, Text size, Speed, Play in
+/// the background, Book storage, About, Get books from BookManager). No
+/// faded rows: a row that can do nothing is left out. Driven by its own
+/// RemoteInput (the panel
 /// takes the remote's focus): Up / Down choose, Left / Right change a
 /// value, Select chooses, Back or Play / Pause closes. Main thread only.
 @Observable
@@ -26,6 +27,8 @@ final class LibraryMenu {
         case textSize
         /// The speed.
         case speed
+        /// Play in the background: On / Off.
+        case background
         /// The free space (a value only).
         case storage
         /// The version (a value only).
@@ -77,7 +80,7 @@ final class LibraryMenu {
     func openLibrary() {
         book = nil
         lastBook = LibraryMenu.menuButton
-        rows = [.sort, .textSize, .speed, .storage, .about, .getBooks]
+        rows = [.sort, .textSize, .speed, .background, .storage, .about, .getBooks]
         row = 0
         isOpen = true
         debugLog("library: its menu")
@@ -107,6 +110,7 @@ final class LibraryMenu {
         case .sort: return "Library order"
         case .textSize: return "Text size"
         case .speed: return "Speed"
+        case .background: return "Play in the background"
         case .storage: return "Book storage"
         case .about: return "About"
         }
@@ -124,6 +128,8 @@ final class LibraryMenu {
             return String(Int(settings.textSize))
         case .speed:
             return String(format: "%.1fx", settings.speed)
+        case .background:
+            return settings.playInBackground ? "On" : "Off"
         case .storage:
             return LibraryMenu.freeText()
         case .about:
@@ -137,7 +143,7 @@ final class LibraryMenu {
     /// - Parameter row: the row.
     /// - Returns: they do.
     func stepped(_ row: Row) -> Bool {
-        row == .sort || row == .textSize || row == .speed
+        row == .sort || row == .textSize || row == .speed || row == .background
     }
 
     /// A press while the menu is open.
@@ -180,6 +186,9 @@ final class LibraryMenu {
         case .speed:
             settings.stepSpeed(step)
             debugLog(String(format: "library: speed %.1fx", settings.speed))
+        case .background:
+            settings.playInBackground.toggle()
+            debugLog("library: play in the background " + (settings.playInBackground ? "On" : "Off"))
         default:
             break
         }

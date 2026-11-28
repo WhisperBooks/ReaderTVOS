@@ -149,6 +149,16 @@ final class BookModel {
         }
     }
 
+    /// The app went to the background (Home, the TV button): the sound
+    /// paused unless Play in the background is On (the menus; Off by
+    /// default). Control Centre over the app only makes it inactive - the
+    /// book plays on there.
+    func appLeft() {
+        guard playing, !ReaderSettings.shared.playInBackground else { return }
+        togglePlay()
+        debugLog("sound: paused - the app was left (Play in the background is Off)")
+    }
+
     /// A command from Control Centre or the remote outside the app (Now
     /// Playing): Play, Pause, Play / Pause, the next sentence, the one
     /// before.

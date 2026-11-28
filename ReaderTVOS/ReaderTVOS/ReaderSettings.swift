@@ -67,8 +67,10 @@ final class ReaderSettings {
     var textSize: Double = 38 {
         didSet { save() }
     }
-    /// What is lit while reading aloud.
-    var highlight: HighlightUnit = .word {
+    /// What is lit while reading aloud - the sentence for a new install
+    /// (owner 21:02: "Highlight = Sentence + Highlight Type = All +
+    /// Highlight Word = On"; Epubunum zip 462 the same); kept once chosen.
+    var highlight: HighlightUnit = .sentence {
         didSet { save() }
     }
     /// The phrase / sentence lit only up to the word (Trailing), else all
@@ -83,6 +85,12 @@ final class ReaderSettings {
     }
     /// The library's order.
     var librarySort: LibrarySort = .recent {
+        didSet { save() }
+    }
+    /// The book plays on when the app is left (Home, the TV button) -
+    /// Off by default (owner 21:18: "I'm not sure we want it to keep
+    /// playing when not in app - could be a menu option with default off").
+    var playInBackground = false {
         didSet { save() }
     }
 
@@ -107,6 +115,9 @@ final class ReaderSettings {
             if let value = kept["librarySort"] as? String, let sort = LibrarySort(rawValue: value) {
                 librarySort = sort
             }
+            if let value = kept["playInBackground"] as? Bool {
+                playInBackground = value
+            }
         }
     }
 
@@ -114,7 +125,7 @@ final class ReaderSettings {
     private func save() {
         UserDefaults.standard.set(["speed": Double(speed), "textSize": textSize, "highlight": highlight.rawValue,
                                    "highlightTrailing": highlightTrailing, "highlightWord": highlightWord,
-                                   "librarySort": librarySort.rawValue],
+                                   "librarySort": librarySort.rawValue, "playInBackground": playInBackground],
                                   forKey: ReaderSettings.key)
     }
 

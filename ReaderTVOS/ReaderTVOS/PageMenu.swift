@@ -5,7 +5,8 @@ import UIKit
 
 /// The page's menu, opened by Select (the other readers' pad menu): Play
 /// or Pause, Back to the book, Contents (a list of the chapters' titles),
-/// Speed, Text size, Highlight, Highlight type, Highlight word, Library.
+/// Speed, Text size, Highlight, Highlight type, Highlight word, Play in the
+/// background, Library.
 /// Driven by the page's own presses (RemoteInput): Up / Down choose a row,
 /// Left / Right change a value, Select chooses, Back closes (in the
 /// contents: back to the menu). Main thread only.
@@ -30,6 +31,8 @@ final class PageMenu {
         case highlightType
         /// Highlight word: On / Off (faded with Word).
         case highlightWord
+        /// Play in the background: On / Off.
+        case background
         /// The library (closes the book).
         case library
 
@@ -44,6 +47,7 @@ final class PageMenu {
             case .highlight: return "Highlight"
             case .highlightType: return "Highlight type"
             case .highlightWord: return "Highlight word"
+            case .background: return "Play in the background"
             case .library: return "Library"
             }
         }
@@ -51,7 +55,7 @@ final class PageMenu {
         /// Left / Right change its value.
         var stepped: Bool {
             self == .speed || self == .textSize || self == .highlight || self == .highlightType ||
-                self == .highlightWord
+                self == .highlightWord || self == .background
         }
 
         /// Faded: nothing to change (the type and the word with the word
@@ -111,6 +115,8 @@ final class PageMenu {
             return settings.highlightTrailing ? "Trailing" : "All"
         case .highlightWord:
             return settings.highlightWord ? "On" : "Off"
+        case .background:
+            return settings.playInBackground ? "On" : "Off"
         default:
             return ""
         }
@@ -192,6 +198,9 @@ final class PageMenu {
             guard !row.faded else { return }
             settings.highlightWord.toggle()
             debugLog("menu: highlight word " + (settings.highlightWord ? "On" : "Off"))
+        case .background:
+            settings.playInBackground.toggle()
+            debugLog("menu: play in the background " + (settings.playInBackground ? "On" : "Off"))
         default:
             break
         }

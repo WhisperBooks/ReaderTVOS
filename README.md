@@ -87,11 +87,18 @@ as it can be), chapter after chapter. Moving up or down while it plays
 reads from there. The page scrolls smoothly when moved by hand, at once
 while it plays.
 
+**The Top Shelf:** with epubunum's icon in the Home screen's top row,
+the shelf above it shows "Continue reading" - the books opened last on
+this Apple TV (ten at most), their covers as posters. Choosing one opens
+the app at that book, and it plays from where it was left (once its
+BookManager answers).
+
 **Now Playing:** while a book plays, Control Centre (hold the TV
 button) shows its title, author, chapter, cover and place, and its
-buttons play, pause and step a sentence back or on. The book keeps
-playing when you go to the Home screen; the screen saver stays away
-while it plays on the page (a read-along is watched).
+buttons play, pause and step a sentence back or on. Going to the Home
+screen pauses the book, unless **Play in the background** is On (the
+page's menu and the library's; Off at first). The screen saver stays
+away while it plays on the page (a read-along is watched).
 
 A book reopens at the word it was left at, lit, its line in the middle,
 and plays from it at once; a book not read before opens at its first

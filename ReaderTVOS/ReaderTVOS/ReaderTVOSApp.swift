@@ -30,6 +30,7 @@ struct ReaderTVOSApp: App {
             case .background:
                 debugLog("app: in the background")
                 LinkModel.shared.appLeft()
+                BookModel.shared.appLeft()
             @unknown default:
                 debugLog("app: another state")
             }
