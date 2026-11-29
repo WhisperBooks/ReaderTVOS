@@ -349,6 +349,27 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   so (UK GDPR: an IP is personal data even looked up and dropped). The
   same holds for link.epubunum.com and the leaderboard: what a server
   keeps from an app's calls is the app's collection.
+- THE TEST BUCKET (owner 2026-11-29 10:33): R2 bucket librivox-library,
+  public through its r2.dev address (rate-limited by Cloudflare - for
+  testing only; the real address is a custom domain later):
+  https://pub-a791ad073ab84a85b9a89366c0f43293.r2.dev - a-christmas-carol.epub
+  (91.89 MB: Kyle M.'s LibriVox reading, 3 h 11 min, 64 kbps - the Long
+  benchmark's) and a-scandal-in-bohemia.epub (27.39 MB), both the
+  read-along EPUBs EpubBuilder made, application/epub+zip. Not reachable
+  from a session's shell (its network allowlist) - the owner tests:
+    curl -s -r 0-99 -D - -o NUL https://pub-a791ad073ab84a85b9a89366c0f43293.r2.dev/a-scandal-in-bohemia.epub
+  (206 Partial Content and Content-Range = byte ranges served) - RUN
+  2026-11-29 10:37 from the owner's Mac: 206, Content-Range bytes
+  0-99/27390563, Accept-Ranges bytes, application/epub+zip, served from
+  LHR - R2 serves byte ranges as the readers need. (On the Mac the
+  command's `-o NUL` writes a file NUL: use `-o /dev/null` there.) The
+  Christmas Carol EPUB is Project Gutenberg #46's text: the Gutenberg
+  licence / name question below before the library is public.
+- COSTS worked out (2026-11-29): LibriVox 64 kbps = ~28 MB an hour; a
+  novel of ~8 h ~230 MB; 100 such books ~23 GB = ~$0.20 a month on R2
+  (10 GB free, then $0.015 / GB-month; reads 10 M a month free, ~100 -
+  300 reads an hour of listening; egress free; a whole-file download =
+  one read) + a domain ~$10 a year.
 - RIGHTS, per book: LibriVox's recordings are public domain (US); the
   text must be out of copyright in the UK / EU too (author dead 70+
   years); a Project Gutenberg text keeps Gutenberg's licence whole or
@@ -411,10 +432,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 
 ## Where it stands (2026-11-28 21:27, end of session 20)
 
-- THE REPOSITORY: the owner's push e61a738 "Fully functional - bar learn
-  to read" = zips 01 - 30 + the shared schemes (xcshareddata/xcschemes:
-  ReaderTVOS, TopShelf) - checked 21:33, every file as delivered. Zip 31
-  (README, these lines) on top of it.
+- THE REPOSITORY: the owner's push 1004f43 "Scroll update" = zips 01 -
+  32 (+ the shared schemes, xcshareddata/xcschemes: ReaderTVOS, TopShelf);
+  zip 32 = a new chapter shown from its top (owner 22:39 - not reported
+  on yet). Zips 33 - 34 (notes only; 34 carries 33's notes too) on top of
+  it; PULL FIRST and check they are in.
 - WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
   pairing, the streamed library with covers, reading with the sound and
   the highlight, the menus, Control Centre, the Top Shelf.
@@ -436,9 +458,18 @@ that's less important than a properly functioning application")
    stops, Left / Right step a unit, Select on a word says it - Epubunum's
    uMain LearnStep / SayWords / UnitStart).
 4. Before external TestFlight / App Review: the public library (planned
-   below - App Review has no BookManager); Back at the library (Apple
-   expects the Home screen; Epubunum's TV rule keeps the app - the
-   owner's to decide).
+   below - App Review has no BookManager). ITS TEST BUCKET IS UP AND
+   SERVES BYTE RANGES (2026-11-29). Its first steps: library.json on
+   the Plesk site (Epubunum's web/, a site of its own -
+   library.epubunum.com: the list + counts by country, nothing per
+   person; tools/test_*.py style test against SQLite) - the owner makes
+   the subdomain; then the Apple TV's third source: a RandomAccessSource
+   over the EPUB's URL by HTTP Range (as RemoteFile over /book), the
+   audio given to AVPlayer as the file's URL with the stored entry's
+   offset (AVPlayer reads ranges itself - an AVAssetResourceLoader may be
+   needed to present the stored entry as a file of its own: to be
+   tried). Back at the library (Apple expects the Home screen;
+   Epubunum's TV rule keeps the app - the owner's to decide).
 
 ## Zip 26 (on top of the push 7ae04cd): the Top Shelf - "Continue reading"
 PROJECT CHANGE: ReaderTVOS/ReaderTVOS.xcodeproj - in Xcode, the TARGET
@@ -574,4 +605,21 @@ Version.swift (32); CLAUDE.md.
   once, its first words lit as the voice reaches them; the log "page:
   chapter N shown from its top".
 
-Last number used: 32
+## Zip 33 (on top of zip 32): notes only - the public library's test bucket
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(33).
+- 2026-11-29 10:15 - 10:36: R2's costs broken down (100 books); the
+  owner's A Christmas Carol EPUB is 90 MB = 64 kbps; both reference books
+  uploaded to the R2 bucket librivox-library, public at its r2.dev
+  address - in "The public library" above.
+
+## Zip 34 (on top of the push 1004f43, with zip 33's notes): notes only - the bucket's range test passed; the handover again
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(34).
+- Owner 10:38: the curl range test from the Mac - 206 Partial Content,
+  Content-Range bytes 0-99/27390563 (recorded above); 10:40 "Do notes
+  now as it's new session time" - "Where it stands" (the push 41746b1,
+  zips 32 - 34 on top) and Next item 4 (the public library's first
+  steps) written again.
+
+Last number used: 34
