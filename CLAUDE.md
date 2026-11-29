@@ -261,11 +261,19 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   settings) AND merged with `ReaderTVOS/ReaderTVOS-Info.plist` - the
   target's INFOPLIST_FILE = "ReaderTVOS-Info.plist" (in project.pbxproj
   since zip 28: zip 03's step had never been made, so until zip 28 NONE
-  of the file's keys reached the app). Our keys go there:
-  CFBundleDisplayName (epubunum), CFBundleURLTypes (epubunum-tv),
-  NSBonjourServices, NSLocalNetworkUsageDescription,
-  NSAppTransportSecurity / NSAllowsLocalNetworking, UIBackgroundModes
-  (audio), ITSAppUsesNonExemptEncryption, UILaunchStoryboardName. It is
+  of the file's keys reached the app). SINCE THE PUSH 8871974 the keys
+  are in TWO places - Xcode moved some into the target's build settings
+  when the owner archived (2026-11-29): IN THE FILE CFBundleURLTypes
+  (epubunum-tv), NSBonjourServices, UIBackgroundModes (audio),
+  NSAppTransportSecurity / NSAllowsLocalNetworking; AS INFOPLIST_KEY_*
+  SETTINGS (project.pbxproj, the ReaderTVOS target, Debug and Release)
+  CFBundleDisplayName (epubunum), ITSAppUsesNonExemptEncryption (NO),
+  NSLocalNetworkUsageDescription, UILaunchStoryboardName (LaunchScreen),
+  UIRequiredDeviceCapabilities (arm64), and Xcode's UILaunchScreen_
+  Generation / UIUserInterfaceStyle. A key is changed WHERE IT IS NOW -
+  never added to the other place too (look in both first). The
+  TopShelf's own keys: TopShelf/Info.plist (NSExtension,
+  UIRequiredDeviceCapabilities arm64). The file is
   beside the project, NOT in the synchronised source folder (there Xcode
   would copy it as a resource and clash with the generated one).
 
@@ -300,7 +308,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   A new use of one of Apple's required-reason APIs (file dates, disk
   space, UserDefaults, the system's boot time, the active keyboards)
   goes in it in the same zip.
-- UIRequiredDeviceCapabilities = [arm64] in BOTH Info.plists (zip 43):
+- UIRequiredDeviceCapabilities = arm64 for both targets (zip 43; the
+  app's now an INFOPLIST_KEY_ setting - "Info.plist is GENERATED" above):
   the first upload (14:17) was refused - "Invalid Bundle. Your binary,
   'com.epubunum.reader.TopShelf', has a 64-bit architecture slice, so
   you must include the "arm64" value for the UIRequiredDeviceCapabilities
@@ -546,10 +555,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   (37), re-made books read again (38), the sentence's spaces and Carol's
   jerky sync (39), held Up (40), a book known by its dc:identifier (41),
   this handover (42).
-- THE REPOSITORY: the owner's push 35ac29c "r2 bucket" = zips to 34;
-  zips 35 - 42 on top of it. PULL FIRST and check every file of them is
-  in (the owner applied and built each; not pushed when this was
-  written).
+- THE REPOSITORY: the owner's push 8871974 "Apple Connect submission
+  #1" = zips to 43, every file as delivered (checked 2026-11-29 14:26),
+  except project.pbxproj / ReaderTVOS-Info.plist where Xcode moved
+  keys (above) and set the versions - the push is right. Zip 44 (notes)
+  on top of it; PULL FIRST.
 - WORKS on the owner's Apple TV 4K (2017): BookManager (Bonjour,
   pairing, the streamed library with covers), the Public library
   streamed from public.libunum.com (list 0.6 s, books open in ~0.5 s,
@@ -561,8 +571,12 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   country - Libraries.directory's listURL changes then; the list gives
   each book's full https://public.libunum.com/... address, which the
   reader takes); the owner knows how to archive - no archive steps.
-- TESTFLIGHT: not uploaded yet. Internal testers need no review - it can
-  go up now: Version 0.0.N / Build N on the app AND the TopShelf target.
+- UPLOADED TO APP STORE CONNECT (owner 14:24: "TVOS uploadeed - wait for
+  email"): Version 0.0.43, Build 43 (MARKETING_VERSION /
+  CURRENT_PROJECT_VERSION on both targets in the push 8871974) - the
+  next upload needs Build 44 or more. Then: TestFlight > Internal
+  Testing - a group, the owner in it, the build added; TestFlight on the
+  Apple TV.
   ITSAppUsesNonExemptEncryption = NO still holds (the public library's
   HTTPS is URLSession's - exempt); if App Store Connect asks anyway
   (CryptoKit is linked - CoverStore's SHA256 of a cover's name): "uses
@@ -931,4 +945,14 @@ CLAUDE.md.
   targets, Product > Archive, Distribute App - the upload passes; the
   build in TestFlight after Apple's processing.
 
-Last number used: 43
+## Zip 44 (on top of the push 8871974): notes only - the push checked, uploaded as build 43, the Info.plist keys' two places
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(44).
+- Owner 14:24: "TVOS uploadeed - wait for email. Pushed current - verify
+  please". The push 8871974 = zips 35 - 43 as delivered; Xcode had moved
+  five of ReaderTVOS-Info.plist's keys into INFOPLIST_KEY_* settings and
+  set Version 0.0.43 / Build 43 on both targets. Written down where the
+  keys are now ("Info.plist is GENERATED"), the upload ("Where it
+  stands").
+
+Last number used: 44
