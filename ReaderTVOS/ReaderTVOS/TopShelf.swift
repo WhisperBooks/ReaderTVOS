@@ -62,7 +62,8 @@ enum TopShelf {
             return
         }
         let covers = CoverStore.shared
-        let byId = Dictionary(StreamLibrary.shared.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byId = Dictionary(StreamLibrary.shared.allEntries.map { ($0.id, $0) },
+                              uniquingKeysWith: { first, _ in first })
         let recent = BookModel.openedTimes().sorted { $0.value > $1.value }.compactMap { byId[$0.key] }.prefix(most)
         let files = FileManager.default
         do {
@@ -120,16 +121,19 @@ enum TopShelf {
         debugLog("top shelf: chosen - " + StreamLibrary.fileName(of: book))
         pending = book
         waitLogged = false
+        // a web library's book: its list asked for (it may not be shown)
+        StreamLibrary.shared.look(StreamLibrary.library(of: book))
         tryOpen()
     }
 
     /// Opens the book a Top Shelf address asked for, once its BookManager
-    /// answers (the library's lists come from before at once; a book can be
-    /// read only when its BookManager is on the network) - called again
+    /// answers, or its web library's list comes (the library's lists come
+    /// from before at once; a book can be read only when its BookManager is
+    /// on the network, or its library's list came this run) - called again
     /// whenever the library changes.
     static func tryOpen() {
         guard !pending.isEmpty else { return }
-        guard let entry = StreamLibrary.shared.entries.first(where: { $0.id == pending }) else {
+        guard let entry = StreamLibrary.shared.allEntries.first(where: { $0.id == pending }) else {
             debugLog("top shelf: " + StreamLibrary.fileName(of: pending) + " is not in the library now")
             pending = ""
             return
@@ -137,7 +141,8 @@ enum TopShelf {
         guard entry.available else {
             if !waitLogged {
                 waitLogged = true
-                debugLog("top shelf: " + entry.book.fileName + " waits for its BookManager")
+                debugLog("top shelf: " + entry.book.fileName + " waits for " +
+                    (entry.isWeb ? "its library's list" : "its BookManager"))
             }
             return
         }
@@ -148,6 +153,7 @@ enum TopShelf {
             return
         }
         LibraryMenu.shared.close()
+        LibraryChooser.shared.close()
         if LinkModel.shared.panelOpen {
             LinkModel.shared.closePanel(why: "a book chosen on the Top Shelf")
         }

@@ -5,7 +5,7 @@ import Observation
 import UIKit
 
 /// The link as the screens see it: the BookManagers on the network, and the
-/// link panel (Get books from BookManager) with its pairing. Bonjour finds
+/// link panel (Select Library > BookManager) with its pairing. Bonjour finds
 /// BookManager's addresses, the watcher asks each one /info every 2 s (as
 /// Epubunum's TReaderStreams on the iPad: no UDP taken in). While the panel
 /// is open the reader's server answers BookManager and the announcer tells

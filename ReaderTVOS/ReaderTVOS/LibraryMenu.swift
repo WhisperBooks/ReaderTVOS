@@ -6,9 +6,9 @@ import UIKit
 /// The library's menu, as the other readers' (Epubunum zip 447): held
 /// Select on a cover = that book's menu (its title as the menu's title -
 /// "... - unavailable" when it cannot be read now; Open book first, only
-/// when it can be; Get books from BookManager); the Menu button at the
-/// top = the library's own rows (Library order, Text size, Speed, Play in
-/// the background, Book storage, About, Get books from BookManager). No
+/// when it can be; Select Library); the Menu button at the top = the
+/// library's own rows (Library order, Text size, Speed, Play in the
+/// background, Book storage, About, Select Library). No
 /// faded rows: a row that can do nothing is left out. Driven by its own
 /// RemoteInput (the panel
 /// takes the remote's focus): Up / Down choose, Left / Right change a
@@ -19,8 +19,9 @@ final class LibraryMenu {
     enum Row {
         /// Open book (the book's menu, when it can be read).
         case open
-        /// Get books from BookManager (the link panel).
-        case getBooks
+        /// Select Library (LibraryChooser - it was Get books from
+        /// BookManager).
+        case selectLibrary
         /// The library's order.
         case sort
         /// The text size.
@@ -69,7 +70,7 @@ final class LibraryMenu {
         if entry.available, problem.isEmpty {
             list.append(.open)
         }
-        list.append(.getBooks)
+        list.append(.selectLibrary)
         rows = list
         row = 0
         isOpen = true
@@ -80,7 +81,7 @@ final class LibraryMenu {
     func openLibrary() {
         book = nil
         lastBook = LibraryMenu.menuButton
-        rows = [.sort, .textSize, .speed, .background, .storage, .about, .getBooks]
+        rows = [.sort, .textSize, .speed, .background, .storage, .about, .selectLibrary]
         row = 0
         isOpen = true
         debugLog("library: its menu")
@@ -106,7 +107,7 @@ final class LibraryMenu {
     func name(_ row: Row) -> String {
         switch row {
         case .open: return "Open book"
-        case .getBooks: return "Get books from BookManager"
+        case .selectLibrary: return "Select Library"
         case .sort: return "Library order"
         case .textSize: return "Text size"
         case .speed: return "Speed"
@@ -203,10 +204,9 @@ final class LibraryMenu {
             close()
             debugLog("library: Open book - " + book.book.fileName)
             BookModel.shared.open(book)
-        case .getBooks:
+        case .selectLibrary:
             close()
-            debugLog("library: Get books from BookManager chosen (the menu)")
-            LinkModel.shared.openPanel()
+            LibraryChooser.shared.open()
         case .storage, .about:
             break
         default:

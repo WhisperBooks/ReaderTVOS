@@ -35,6 +35,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   /Volumes/SN770/src/ReaderTVOS. Epubunum on Windows: C:\src\epubunum.
   A folder not known is asked for.
 - Ask one precise question where a wrong guess would cost a zip.
+- NO UNZIP COMMANDS with a delivery (owner 2026-11-29 11:31: "I know
+  how to unzip") - name the zip, what it goes on top of, nothing more.
 - THE OWNER DOES NOT USE XCODE (21:07: "I never use XCode"): every step
   in Xcode is written click by click (which panel, which item, which tab,
   what to type), and a project setting that can be written into
@@ -60,6 +62,12 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   the end of this file. The log's first line shows it. The project's
   MARKETING_VERSION / CURRENT_PROJECT_VERSION stay as Xcode made them
   until a store build.
+- WHILE THE WORK IS ON THE APPLE TV, ONLY ReaderTVOS ZIPS (owner
+  2026-11-29 11:39: "Don't send both every time - we're working on TVOS
+  right now so I only need those. If anything changes in Manager then,
+  OK but otherwise wait until end for epubunum claude/version updates").
+  What Epubunum's notes must get is listed under "Owed to Epubunum"
+  below and goes in ONE EpubUnum zip at the end of the TVOS work.
 - When a zip changes Epubunum too (the link, BookManager), that is an
   EpubUnum-NN zip of its own, made under Epubunum's CLAUDE.md, with its
   own number.
@@ -172,6 +180,9 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
    box has ~1.2 GB free: with 1 GiB kept free a book never fits);
    LEARN TO READ (outstanding; owner 21:27: "less important than a
    properly functioning application").
+7. NOT BUILT YET (zip 37): the libraries - Select Library (BookManager
+   / Public), Public's list from public.libunum.com, its books and audio
+   read by HTTP ranges ("The public library").
 
 ## The project
 
@@ -184,8 +195,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   icon's three layers and the Top Shelf images, made by
   tools/make_tvos_icons.py - never by hand):
   - ReaderTVOSApp (the log's start, the link's start, the scene's
-    changes), ContentView (the library, the link panel over it),
-    LibraryView, LinkPanelView;
+    changes), ContentView (the library; the link panel, Select Library
+    or the library's menu over it), LibraryView, LinkPanelView;
+  - the libraries (zip 37): Libraries (LibraryInfo; BookManager's and
+    the directory - Public, its list's address), LibraryChooser (Select
+    Library: LibraryChooserView with its own RemoteInput);
   - DebugLog (`debugLog(...)`, any thread), Version;
   - the link: LinkTypes (the constants, LinkPeer), BonjourFinder
     (NWBrowser), LinkWatcher (/info every 2 s), LinkServer (NWListener,
@@ -194,10 +208,17 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
     what the screens read);
   - the books: StreamLibrary (@Observable, shared: each paired
     BookManager's /books, kept in UserDefaults "streamLists", reachable
-    or not; StreamBook, StreamList, LibraryEntry; source(for:) = a
-    RemoteFile), LibraryCover;
+    or not; the web libraries' library.json, kept in "webLists", asked
+    for only while shown (look / lookShown); StreamBook (url for a web
+    book), StreamList, LibraryEntry (library, isWeb); `entries` = the
+    library shown, `allEntries` every library's (the Top Shelf);
+    source(for:) = a RemoteFile), LibraryCover;
   - the book: RemoteFile (RandomAccessSource: /book blocks of 512 KiB,
-    32 kept; LinkDevice.name for any thread), ZipArchive (the directory,
+    32 kept - or a web book's same blocks by HTTP Range, init(url:size:);
+    LinkDevice.name for any thread), RangeAudio (zip 37: a web book's
+    audio for AVPlayer - epubunum-range:// addresses, an
+    AVAssetResourceLoaderDelegate reading 512 KiB ranges at the audio's
+    offset in the book, on its own queue; RangeAudioJob), ZipArchive (the directory,
     stored / deflated entries by Compression, dataOffset for the audio),
     EpubPackage (container.xml, the OPF: title, author, identifier,
     manifest, spine, the cover; copy protection refused), CoverStore
@@ -208,8 +229,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
     paragraph / note) of TextSegment (text + every enclosing element id,
     the nearest first - the overlays' fragments)), MediaOverlay (a
     chapter's SMIL -> OverlayClip: text id, audio path, begin, end),
-    AudioPlayer (AVPlayer on /slice, the pitch kept, the time 20 times a
-    second), BookModel (@Observable, shared: the open book, its chapters
+    AudioPlayer (AVPlayer on /slice or a RangeAudio address, the pitch
+    kept, the time 20 times a second), BookModel (@Observable, shared: the open book, its chapters
     (document + overlay), the one shown, its blocks and clips, the cursor,
     the lit id, playing; the chapter kept in UserDefaults "places"),
     BookView (the page, BlockText with the amber highlight), RemoteInput
@@ -219,7 +240,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
     NowPlaying (MPNowPlayingInfoCenter / MPRemoteCommandCenter: Control
     Centre's player; the book's remote(_:) does the commands),
     ReaderSettings (@Observable, shared: speed, text size, highlight, its
-    type and word, the library's order in UserDefaults "settings";
+    type and word, the library's order, the library chosen (shownLibrary)
+    in UserDefaults "settings";
     HighlightUnit, LibrarySort), MenuPanel (MenuRow and MenuPanel: the
     menus' look, shared), LibraryMenu (the library's menu; LibraryMenuView
     with its own RemoteInput), TopShelf (the app's side of the Top Shelf:
@@ -245,6 +267,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   (audio), ITSAppUsesNonExemptEncryption, UILaunchStoryboardName. It is
   beside the project, NOT in the synchronised source folder (there Xcode
   would copy it as a resource and clash with the generated one).
+
+- `public/library.json` (zip 37) - the Public library's list as the
+  owner uploads it to the bucket librivox-library (served at
+  https://public.libunum.com/library.json). Belongs in Epubunum's web/
+  later (owed).
 
 - `tools/make_tvos_icons.py` (Pillow; run from the repository root):
   EpubReader's icon design (Epubunum's tools/make_icons.py - keep them
@@ -318,7 +345,7 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   BookManager answers (tryOpen on every library change), then the menu /
   link panel closed, the open book closed, that book opened (and plays).
 
-## The public library (planned - owner 19:32 - 19:46)
+## The public library (planned - owner 19:32 - 19:46; the reader's side zip 37)
 
 - WHY: App Review cannot set up a BookManager; a public library of legal
   (LibriVox, public domain) read-along books reached with nothing set up
@@ -331,9 +358,9 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   checked 19:40; $0.015 / GB-month past 10 GB) under a cheap domain of
   its own whose DNS is at Cloudflare (owner 19:43: moving epubunum.com's
   DNS takes time) - libunum.com, below. Owner 2026-11-29 11:04: the
-  library belongs to "a properly working app". The reader reads the files by HTTP byte ranges (the
-  /book blocks and the audio's slice) straight from R2 - no token, no
-  pairing, read-only. HTTPS only (ATS allows plain http on the local
+  library belongs to "a properly working app". The reader reads the
+  files by HTTP byte ranges (the /book blocks and the audio's slice)
+  straight from R2 - no token, no pairing, read-only. HTTPS only (ATS allows plain http on the local
   network only). The URLs live in the list, so the files can move
   without an app update.
 - THE READERS: a third kind of source (BookManager's streamed books, the
@@ -350,6 +377,40 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   so (UK GDPR: an IP is personal data even looked up and dropped). The
   same holds for link.epubunum.com and the leaderboard: what a server
   keeps from an app's calls is the app's collection.
+- A DIRECTORY OF LIBRARIES (owner 2026-11-29 11:50): "publishers may be
+  interested in Steaming their own titles so some flexability is
+  required especially as publishers may require DRM. This means that we
+  will potentially end up with a directory of libraries in reader ...
+  the libraries directory currently has one entry - public - so we'll
+  need reader to include a list of libraries along with their
+  descriptions. As I said, there's only one ATM - no list just an option
+  for now. The Get Books from BookManager should probably become 'Select
+  Library' with Public being one option and BookManager the other
+  (default to BookManager though if it's connected for now)". DONE in
+  zip 37: Libraries.directory (built in, one entry: id, name, about,
+  listURL) - later read from the web; Select Library (LibraryChooser)
+  replaces Get books from BookManager everywhere; the choice kept
+  (ReaderSettings.library); none chosen = BookManager when a pairing is
+  kept, else Public (a new install and App Review see Public). A
+  publisher's DRM is the lending library's open policy question
+  (Epubunum's CLAUDE.md) - the reader refuses protected books today.
+- THE LIST (zip 37), what the reader needs of /books and no more:
+  {"library":1,"name":"Public","books":[{"path":"a-scandal-in-bohemia.epub",
+  "size":27390563},{"path":"a-christmas-carol.epub"}]} - path a name
+  beside the list (or an https address of its own); size optional (a
+  book with none is asked a 1-byte range once, its size from
+  Content-Range; unavailable when that fails). Title, author and cover
+  come from the book itself, as for BookManager's. Asked for only while
+  its library is shown (or a Top Shelf book is one of its) - nothing is
+  asked of the web for a user who never chooses it; again every minute
+  until it comes; kept in UserDefaults "webLists"; a book's name
+  library://public/PATH.
+- THE AUDIO (zip 37): no /slice on R2, so AVPlayer is given
+  epubunum-range://audio?url=..&offset=..&length=..&type=.. and
+  RangeAudio (AVAssetResourceLoaderDelegate) answers its requests with
+  512 KiB ranges of the book at the audio's offset (one R2 read each,
+  ~65 s of 64 kbps audio). contentType from the media type (m4a ->
+  com.apple.m4a-audio).
 - THE ADDRESS (zip 35): https://public.libunum.com - libunum.com
   registered at Cloudflare (2026-11-29, $11.17 a year; "public" because
   the books are open), connected as the bucket's custom domain (R2 > the
@@ -361,14 +422,15 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   LHR, cf-cache-status DYNAMIC (Cloudflare does not cache .epub by
   default - every read goes to R2; a Cache Rule later if reads grow):
     curl -s -r 0-99 -D - -o /dev/null https://public.libunum.com/a-scandal-in-bohemia.epub
-  The r2.dev address below stays on until the readers use
-  public.libunum.com; then the owner disables it (the bucket's Settings
-  > Public Development URL > Disable). OPEN, THE OWNER'S: library.json at
-  library.epubunum.com (Plesk, as planned) or under libunum.com (a DNS
-  record at Cloudflare to the Plesk server) - asked 11:12.
-- THE TEST BUCKET (owner 2026-11-29 10:33): R2 bucket librivox-library,
-  public through its r2.dev address (rate-limited by Cloudflare - for
-  testing only; public.libunum.com above is the real one):
+  The r2.dev address below is DISABLED (owner 11:31) - public.libunum.com
+  is the only address. library.json: IN THE BUCKET FOR TESTING (owner
+  11:50: "For testing it can go in the bucket") -
+  https://public.libunum.com/library.json, this repository's
+  public/library.json. Where it lives for real (a PHP list with the
+  counts by country, or the bucket with Cloudflare's own analytics by
+  country - nothing kept by us) is still the owner's to say.
+- THE TEST BUCKET (owner 2026-11-29 10:33 - history: its r2.dev
+  address was DISABLED 11:31; public.libunum.com above replaces it):
   https://pub-a791ad073ab84a85b9a89366c0f43293.r2.dev - a-christmas-carol.epub
   (91.89 MB: Kyle M.'s LibriVox reading, 3 h 11 min, 64 kbps - the Long
   benchmark's) and a-scandal-in-bohemia.epub (27.39 MB), both the
@@ -453,8 +515,10 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   32 (+ the shared schemes, xcshareddata/xcschemes: ReaderTVOS, TopShelf),
   then 35ac29c "r2 bucket" = zips 33 - 34, notes (checked 2026-11-29
   11:00); zip 32 = a new chapter shown from its top (owner 22:39 - not
-  reported on yet). Zip 35 (notes) on top of 35ac29c; PULL FIRST and
-  check it is in.
+  reported on yet). Zips 35 - 36 (notes) and 37 (Select Library, the
+  Public library streamed) on top of 35ac29c; PULL FIRST and check they
+  are in.
+- ZIP 37 NOT BUILT YET: Select Library and Public - see its section.
 - WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
   pairing, the streamed library with covers, reading with the sound and
   the highlight, the menus, Control Centre, the Top Shelf.
@@ -475,20 +539,28 @@ that's less important than a properly functioning application")
 3. Learn to read (the other readers': the unit lit, Play says it and
    stops, Left / Right step a unit, Select on a word says it - Epubunum's
    uMain LearnStep / SayWords / UnitStart).
-4. Before external TestFlight / App Review: the public library (planned
-   below - App Review has no BookManager; owner 11:04: part of "a
-   properly working app"). ITS BUCKET SERVES BYTE RANGES AT
-   https://public.libunum.com (2026-11-29, zip 35). Its first steps:
-   library.json on the Plesk site (Epubunum's web/, a site of its own -
-   library.epubunum.com or under libunum.com, the owner's to say: the
-   list + counts by country, nothing per person; tools/test_*.py style
-   test against SQLite) - the owner makes the subdomain; then the Apple TV's third source: a RandomAccessSource
-   over the EPUB's URL by HTTP Range (as RemoteFile over /book), the
-   audio given to AVPlayer as the file's URL with the stored entry's
-   offset (AVPlayer reads ranges itself - an AVAssetResourceLoader may be
-   needed to present the stored entry as a file of its own: to be
-   tried). Back at the library (Apple expects the Home screen;
-   Epubunum's TV rule keeps the app - the owner's to decide).
+4. The public library (above; owner 11:04: part of "a properly working
+   app" - needed before external TestFlight / App Review). Zip 37 = the
+   Apple TV's side (Select Library, the list from the bucket, the book
+   and its audio by ranges): BUILD AND TEST IT FIRST. Then: where
+   library.json lives for real (the owner's); the other readers' side
+   (Epubunum's uStreamBook / uReaderStreams - an EpubUnum zip); the
+   directory read from the web when a second library comes. Back at the
+   library (Apple expects the Home screen; Epubunum's TV rule keeps the
+   app - the owner's to decide).
+
+## Owed to Epubunum (one EpubUnum zip at the end of the TVOS work)
+
+- notes/Link-protocol.md: the web libraries beside BookManager's -
+  library.json's form (THE LIST above), books read by HTTP Range, the
+  audio's ranges at its offset, Select Library and the default.
+- CLAUDE.md: Select Library and the directory of libraries (owner
+  11:50) for the Delphi readers; the library's address public.libunum.com
+  is in it already (zips 467 - 468); the rule "only ReaderTVOS zips
+  while the work is on the Apple TV".
+- public/library.json moved to web/ (or wherever the owner puts the
+  real list).
+- demos/common/uVersion.pas: that zip's number.
 
 ## Zip 26 (on top of the push 7ae04cd): the Top Shelf - "Continue reading"
 PROJECT CHANGE: ReaderTVOS/ReaderTVOS.xcodeproj - in Xcode, the TARGET
@@ -649,4 +721,49 @@ NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
   public.libunum.com (TLS 1.2 minimum), byte ranges confirmed by curl -
   "The public library" above; Epubunum zip 467 the same.
 
-Last number used: 35
+## Zip 36 (on top of zip 35): notes only - r2.dev disabled; no unzip commands
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(36).
+- Owner 11:31: "I know how to unzip" (a standing rule now, "Working with
+  the owner"); "I've already disabled the r2.dev" - "The public library"
+  says so.
+
+## Zip 37 (on top of zip 36): Select Library - BookManager or Public, Public's books streamed from public.libunum.com
+NO PROJECT CHANGE (three new .swift files in the synchronised folder:
+Libraries, LibraryChooser, RangeAudio). Files: ReaderTVOS/ReaderTVOS/
+Libraries.swift (NEW), LibraryChooser.swift (NEW), RangeAudio.swift
+(NEW), StreamLibrary.swift, RemoteFile.swift, AudioPlayer.swift,
+BookModel.swift, LibraryView.swift, LibraryMenu.swift, ContentView.swift,
+TopShelf.swift, ReaderSettings.swift, LinkModel.swift, LinkPanelView.swift
+(comments), Version.swift (37); public/library.json (NEW - for the
+bucket); README.md, CLAUDE.md.
+- Owner 11:39 - 11:50: "next we want to try streaming from public";
+  library.json in the bucket for testing; the directory of libraries and
+  Select Library (above, "The public library").
+- THE OWNER UPLOADS public/library.json to the bucket librivox-library
+  (R2 > the bucket > Objects > Upload), as library.json at its top.
+- TO SEE: a library with no choice made and a pairing kept shows
+  BookManager's books as before, its title "BookManager - N books
+  available". Select Library (top right, or either menu) - BookManager
+  "Shown", Public, the description under them; Public - the title
+  "Public - ...", a spinner, then two books, their covers read from the
+  web (log: "stream: the Public library's list asked for - ...",
+  "stream: a-christmas-carol.epub - its size asked: N bytes", "stream:
+  the Public library has 2 book(s)", "cover: ... (N call(s), ...)").
+  Open A Scandal in Bohemia: it reads and plays (log "book: opening ...
+  from public.libunum.com", "sound: ... - played from
+  public.libunum.com (epubunum-range://...)", "sound: the audio read
+  from public.libunum.com by ranges - the first piece came"); Left /
+  Right step sentences, seeks work, Speed changes. Select Library >
+  BookManager - its books again (the link panel only when no paired
+  BookManager is on the network). The Top Shelf's Continue reading with
+  a Public book opens it.
+- NOT KNOWN UNTIL IT RUNS: AVPlayer through the resource loader (the
+  contentType com.apple.m4a-audio, seeking, stalls between 512 KiB
+  pieces - the log says "a piece of the audio not read" if one fails);
+  how quickly the first page comes over the internet (the ZIP's
+  directory and a chapter: a few 512 KiB blocks); Swift's warnings on
+  the new files (none known - the loader is nonisolated, its state on
+  its own queue).
+
+Last number used: 37

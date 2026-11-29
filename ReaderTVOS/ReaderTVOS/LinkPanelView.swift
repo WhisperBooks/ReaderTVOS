@@ -2,8 +2,10 @@
 
 import SwiftUI
 
-/// The link panel (Get books from BookManager): what it is waiting for, the
-/// pairing code when BookManager asks, Refuse and Cancel. Back closes it.
+/// The link panel (Select Library > BookManager, when no paired BookManager
+/// is on the network - it was Get books from BookManager): what it is
+/// waiting for, the pairing code when BookManager asks, Refuse and Cancel.
+/// Back closes it.
 struct LinkPanelView: View {
     /// The link.
     private let link = LinkModel.shared

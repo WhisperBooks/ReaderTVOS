@@ -27,8 +27,10 @@ nonisolated struct BookError: Error, CustomStringConvertible {
 
 /// A book on BookManager's computer, read by blocks of 512 KiB with GET
 /// /book?path=P&offset=N&length=L (notes/Link-protocol.md, section 7; the
-/// other readers' TStreamBookStream): the last 32 blocks are kept, so the
-/// ZIP's directory and the parts read again cost no call. Any thread.
+/// other readers' TStreamBookStream) - or a web library's book, read by the
+/// same blocks with HTTP ranges (GET with Range: bytes=a-b, 206 back: R2
+/// serves them). The last 32 blocks are kept, so the ZIP's directory and
+/// the parts read again cost no call. Any thread.
 nonisolated final class RemoteFile: RandomAccessSource, @unchecked Sendable {
     /// One block's size, bytes (STREAM_BLOCK).
     static let blockSize: Int64 = 512 * 1024
@@ -45,6 +47,8 @@ nonisolated final class RemoteFile: RandomAccessSource, @unchecked Sendable {
     private let token: String
     /// The book's path there.
     private let path: String
+    /// A web library's book: its address (nil = BookManager's).
+    private let web: URL?
     /// The calls (30 s each: a block on a slow network).
     private let session: URLSession
     /// Guards `blocks` and `calls`.
@@ -67,22 +71,51 @@ nonisolated final class RemoteFile: RandomAccessSource, @unchecked Sendable {
         self.token = token
         self.path = path
         self.size = size
+        web = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         session = URLSession(configuration: configuration)
     }
 
+    /// A web library's book.
+    /// - Parameters:
+    ///   - url: its address (https).
+    ///   - size: its size (from the library's list).
+    init(url: URL, size: Int64) {
+        host = ""
+        port = 0
+        token = ""
+        path = url.absoluteString
+        self.size = size
+        web = url
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        session = URLSession(configuration: configuration)
+    }
+
+    /// It is a web library's book.
+    var isWeb: Bool { web != nil }
+
+    /// Where the bytes come from, for the log: "BookManager", or the web
+    /// book's host.
+    var origin: String { web?.host() ?? "BookManager" }
+
     /// The address a player streams part of the book from: BookManager's
     /// /slice, the token in the query (a player sets no headers; HTTP
-    /// ranges answered within the part).
+    /// ranges answered within the part); for a web book RangeAudio's
+    /// address, its loader reading the part by ranges of the book.
     /// - Parameters:
     ///   - offset: the part's first byte (an entry's data: the audio).
     ///   - length: its length.
     ///   - type: its media type ("audio/mp4").
     /// - Returns: the address.
     func sliceURL(offset: Int64, length: Int64, type: String) -> String {
-        "http://\(host):\(port)/slice?path=" + RemoteFile.encode(path) + "&offset=\(offset)&length=\(length)" +
+        if let web {
+            return RangeAudio.address(url: web, offset: offset, length: length, type: type)
+        }
+        return "http://\(host):\(port)/slice?path=" + RemoteFile.encode(path) + "&offset=\(offset)&length=\(length)" +
             "&type=" + RemoteFile.encode(type) + "&token=" + RemoteFile.encode(token)
     }
 
@@ -168,6 +201,9 @@ nonisolated final class RemoteFile: RandomAccessSource, @unchecked Sendable {
     ///   - length: how many.
     /// - Returns: the bytes.
     private func fetch(_ offset: Int64, _ length: Int64) async throws -> Data {
+        if let web {
+            return try await RemoteFile.range(web, offset, length, session)
+        }
         guard let url = URL(string: "http://\(host):\(port)/book?path=" + RemoteFile.encode(path) +
             "&offset=\(offset)&length=\(length)") else {
             throw BookError(text: "the book's address cannot be made")
@@ -181,6 +217,29 @@ nonisolated final class RemoteFile: RandomAccessSource, @unchecked Sendable {
             throw BookError(text: "BookManager did not give the book's bytes at \(offset): HTTP \(status)")
         }
         return data
+    }
+
+    /// Bytes of a web book by an HTTP range (any thread): 206 with exactly
+    /// those bytes; a 200 (the range not taken) is cut to
+    /// them.
+    /// - Parameters:
+    ///   - url: the book.
+    ///   - offset: the first byte.
+    ///   - length: how many.
+    ///   - session: the calls.
+    /// - Returns: the bytes.
+    static func range(_ url: URL, _ offset: Int64, _ length: Int64, _ session: URLSession) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.setValue("bytes=\(offset)-\(offset + length - 1)", forHTTPHeaderField: "Range")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 206 {
+            return data
+        }
+        if status == 200, Int64(data.count) >= offset + length {
+            return data.subdata(in: Int(offset)..<Int(offset + length))
+        }
+        throw BookError(text: "the library did not give the book's bytes at \(offset): HTTP \(status)")
     }
 
     /// A query value encoded: everything but letters, digits and -._~ as

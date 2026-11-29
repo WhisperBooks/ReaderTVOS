@@ -7,8 +7,9 @@ import Observation
 /// The open book as the page sees it: its package, the chapter shown, its
 /// blocks of text and its media overlay's clips, the block at the top of
 /// the page, and the read-along - the sound played from BookManager's
-/// /slice (AudioPlayer), the clip being read lit and the page following it.
-/// Opened from the library (streamed from its BookManager); each chapter
+/// /slice, or a web book's ranges (AudioPlayer, RangeAudio), the clip being
+/// read lit and the page following it. Opened from the library (streamed
+/// from its BookManager or its web library); each chapter
 /// read when it is shown, off the main actor. The chapter a book was left
 /// at is kept between runs (UserDefaults "places"). Main thread only.
 @Observable
@@ -91,7 +92,7 @@ final class BookModel {
 
     /// The book's ZIP while it is open.
     private var zip: ZipArchive?
-    /// Its bytes (and BookManager's address for /slice).
+    /// Its bytes (and the address the audio is played from).
     private var source: RemoteFile?
     /// The audio files' addresses, by their path in the ZIP ("" = cannot be
     /// played: `audioWhy` says why).
@@ -225,7 +226,8 @@ final class BookModel {
     /// - Parameter book: the book.
     func open(_ book: LibraryEntry) {
         guard let source = StreamLibrary.shared.source(for: book) else {
-            debugLog("book: " + book.book.fileName + " - its BookManager is not on the network")
+            debugLog("book: " + book.book.fileName + " - " + (book.isWeb ?
+                "its library's list has not come (or gave no size)" : "its BookManager is not on the network"))
             return
         }
         stopSound()
@@ -251,7 +253,7 @@ final class BookModel {
         audioURLs = [:]
         audioWhy = [:]
         let start = Date()
-        debugLog("book: opening " + book.book.fileName)
+        debugLog("book: opening " + book.book.fileName + " from " + source.origin)
         Task.detached(priority: .userInitiated) {
             var opened: ZipArchive?
             var found: [Chapter] = []
@@ -727,7 +729,7 @@ final class BookModel {
                     continue
                 }
                 guard entry.method == 0 else {
-                    whyNot[audio] = "compressed in the book (only stored audio is played from BookManager yet)"
+                    whyNot[audio] = "compressed in the book (only stored audio is played where it lies)"
                     continue
                 }
                 do {
@@ -769,8 +771,8 @@ final class BookModel {
         audioURLs.merge(urls) { old, _ in old }
         audioWhy.merge(whyNot) { old, _ in old }
         for (audio, address) in urls {
-            debugLog("sound: " + audio + " - played from BookManager (" + address.components(separatedBy: "&token=")[0] +
-                ")")
+            debugLog("sound: " + audio + " - played from " + (source?.origin ?? "?") + " (" +
+                address.components(separatedBy: "&token=")[0] + ")")
         }
         for (audio, reason) in whyNot {
             debugLog("sound: " + audio + " cannot be played - " + reason)

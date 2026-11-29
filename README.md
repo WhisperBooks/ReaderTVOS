@@ -1,7 +1,8 @@
 # ReaderTVOS
 
 epubunum's reader for the Apple TV: read-along books (EPUB 3 with media
-overlays) streamed from BookManager on your computer, read aloud with
+overlays) streamed from BookManager on your computer, or from a library
+on the web (Public: free LibriVox read-along books), read aloud with
 each word lit as it is spoken.
 
 The other readers (Windows, macOS, Linux, Steam Deck, Android, iPhone
@@ -33,6 +34,8 @@ Product > Run.
   into the one Xcode generates (the target's Info.plist File setting).
 - `ReaderTVOS/ReaderTVOS/LaunchScreen.storyboard` - what tvOS shows while
   the app starts (the navy and the logo).
+- `public/library.json` - the Public library's list as uploaded to its
+  bucket (`https://public.libunum.com/library.json`).
 - `tools/make_tvos_icons.py` - makes the icon's layers, the Top Shelf
   images and the launch logo (Pillow): `python3 tools/make_tvos_icons.py` from the repository
   root.
@@ -46,9 +49,21 @@ whether it may use the local network: Allow), then asks each one found
 for `/info` every 2 s. The library shows which BookManager is on the
 network.
 
+## Select Library
+
+Select Library (the button at the top of the library, and in both of
+the library's menus) lists the libraries: **BookManager** (your own
+books, from BookManager on your computer) and **Public** (free
+read-along books on the web), the one shown marked, the chosen one's
+description under them. The choice is kept. Until one is chosen the
+library shows BookManager's books when this Apple TV is paired with a
+BookManager, else Public's. BookManager chosen with no paired
+BookManager on the network opens the link panel (below).
+
 ## Pairing with BookManager
 
-Get books from BookManager opens the link panel. BookManager (on the
+Select Library > BookManager opens the link panel when no paired
+BookManager is on the network. BookManager (on the
 same network) lists this Apple TV on its Reader tab and asks to pair: a
 6-digit code shows on the TV, typed into BookManager. The pairing is
 kept, and the panel closes by itself. Refuse turns the code down; Cancel
@@ -60,18 +75,27 @@ A paired BookManager's books are listed as it gives them (its fetch
 folder), asked for every 20 s while it is on the network. They are kept
 between runs: while BookManager is away they show faint, "Unavailable".
 
+A web library's books (Public) come from its list, `library.json`
+(`{"books":[{"path","size"}]}` - each path a name beside the list or an
+https address of its own; a book with no size is asked it once), asked
+for only while that library is shown - again every minute until it
+comes. Its books are read by HTTP byte ranges straight from the web
+(Cloudflare R2): no account, no pairing. They are kept between runs,
+faint until the list has come.
+
 **The library's menu:** hold Select on a cover for that book's menu (its
-title at the top; Open book when it can be read now, Get books from
-BookManager). The Menu button at the top opens the library's own menu:
-Library order (Recent - opened here last first -, Title, Author), Text
-size, Speed, Play in the background, Book storage (the free space),
-About (the version), Get books from BookManager. Up / Down choose, Left / Right change a value,
+title at the top; Open book when it can be read now, Select Library).
+The Menu button at the top opens the library's own menu: Library order
+(Recent - opened here last first -, Title, Author), Text size, Speed,
+Play in the background, Book storage (the free space), About (the
+version), Select Library. Up / Down choose, Left / Right change a value,
 Select chooses, Back closes.
 
 ## Covers
 
-Each book's package is read once from BookManager (a few blocks: the
-ZIP's directory, the package document, the cover picture): its title,
+Each book's package is read once from BookManager or its web library (a
+few blocks: the ZIP's directory, the package document, the cover
+picture): its title,
 author and cover show in the library. The covers are kept in Caches (made
 again if tvOS empties it), the titles between runs. A copy-protected book
 shows "Cannot be read here".
@@ -87,7 +111,9 @@ again (or within 1.5 s of its start while playing) to the one before.
 
 Play / Pause reads the book aloud from the paragraph being read: the
 voice is the book's own audio (its media overlays), played from
-BookManager; the words being read are lit and the line they are on is
+BookManager (its /slice) or, for a web library's book, by ranges of the
+book on the web (an AVAssetResourceLoader - RangeAudio); the words being
+read are lit and the line they are on is
 kept in the middle of the screen (at a chapter's start or end, as near
 as it can be), chapter after chapter. Moving up or down while it plays
 reads from there. The page scrolls smoothly when moved by hand, at once
@@ -97,7 +123,7 @@ while it plays.
 the shelf above it shows "Continue reading" - the books opened last on
 this Apple TV (ten at most), their covers as posters. Choosing one opens
 the app at that book, and it plays from where it was left (once its
-BookManager answers).
+BookManager answers, or its web library's list comes).
 
 **Now Playing:** while a book plays, Control Centre (hold the TV
 button) shows its title, author, chapter, cover and place, and its

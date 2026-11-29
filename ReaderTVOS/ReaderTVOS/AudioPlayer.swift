@@ -5,8 +5,9 @@ import CoreMedia
 import Foundation
 
 /// The book's sound: AVPlayer on BookManager's /slice address (the audio
-/// stored in the EPUB, played where it lies - HTTP ranges), the pitch kept
-/// when the speed changes. It tells the time about 20 times a second while
+/// stored in the EPUB, played where it lies - HTTP ranges), or on a web
+/// book's RangeAudio address (its loader reads the same part by ranges of
+/// the book), the pitch kept when the speed changes. It tells the time about 20 times a second while
 /// it plays. Main thread only.
 final class AudioPlayer {
     /// Told of the time while playing, seconds (about every 0.05 s).
@@ -18,6 +19,9 @@ final class AudioPlayer {
     private var observer: Any?
     /// The address loaded ("" = none).
     private(set) var url = ""
+    /// A web book's loader while its audio is loaded (AVFoundation keeps
+    /// only a weak reference to it).
+    private var loader: RangeAudio?
     /// The speed (1 = as recorded); a change is heard at once while
     /// playing.
     var rate: Float = 1 {
@@ -32,13 +36,25 @@ final class AudioPlayer {
     private static var sessionSet = false
 
     /// Loads a file to play (nothing when it is loaded already).
-    /// - Parameter address: its address (/slice).
+    /// - Parameter address: its address (/slice, or a RangeAudio address).
     func load(_ address: String) {
         guard address != url, let link = URL(string: address) else { return }
         stop()
         AudioPlayer.setSession()
+        let item: AVPlayerItem
+        if link.scheme == RangeAudio.scheme {
+            guard let ranges = RangeAudio(address: link) else {
+                debugLog("sound: the audio's address cannot be read - " + address)
+                return
+            }
+            let asset = AVURLAsset(url: link)
+            asset.resourceLoader.setDelegate(ranges, queue: ranges.queue)
+            loader = ranges
+            item = AVPlayerItem(asset: asset)
+        } else {
+            item = AVPlayerItem(url: link)
+        }
         url = address
-        let item = AVPlayerItem(url: link)
         // the pitch kept at another speed
         item.audioTimePitchAlgorithm = .timeDomain
         let next = AVPlayer(playerItem: item)
@@ -94,6 +110,8 @@ final class AudioPlayer {
         observer = nil
         player?.pause()
         player = nil
+        loader?.stopAll()
+        loader = nil
         url = ""
     }
 

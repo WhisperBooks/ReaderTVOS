@@ -2,14 +2,18 @@
 
 import SwiftUI
 
-/// The library: BookManager's books as a grid of covers (titles for now -
-/// the covers come when the book itself is read, step 3), faint and marked
-/// "Unavailable" while their BookManager is away. Its title counts them as
-/// the other readers' does ("Library - 12 books available (3
-/// unavailable)"). With no books: what to do, and the BookManagers found.
-/// Get books from BookManager opens the link panel; Menu the library's
-/// menu; Select held on a cover that book's menu (LibraryMenu). The order
-/// is the menu's Library order.
+/// The library: the books of the library shown (Select Library -
+/// BookManager's, or a web library's such as Public) as a grid of covers
+/// (the title on a plain cover until the book's own cover is read), faint
+/// and marked "Unavailable" while their BookManager is away or their web
+/// library's list has not come. Its title names the library and counts
+/// its books as the other readers' does ("BookManager - 12 books available
+/// (3 unavailable)"). With no books: what to do, and the BookManagers found
+/// (or why the web library did not answer). Select Library opens
+/// LibraryChooser; Menu the library's menu; Select held on a cover that
+/// book's menu (LibraryMenu). The order is the menu's Library order. While
+/// it is shown a web library shown is asked for its list, again every
+/// minute until it comes.
 struct LibraryView: View {
     /// The link: the BookManagers heard.
     private let link = LinkModel.shared
@@ -19,6 +23,8 @@ struct LibraryView: View {
     private let covers = CoverStore.shared
     /// The library's menu.
     private let menu = LibraryMenu.shared
+    /// Select Library.
+    private let chooser = LibraryChooser.shared
     /// The library's order.
     private let settings = ReaderSettings.shared
     /// The cover with the remote's focus (given back to the book whose
@@ -41,24 +47,28 @@ struct LibraryView: View {
     /// Select held this long on a cover opens its menu, seconds (the other
     /// readers' TV: OK held).
     private static let holdSeconds = 0.5
+    /// A web library's list not come is asked for again this often,
+    /// seconds.
+    private static let lookAgainSeconds: UInt64 = 60
 
     /// The title row, then the grid or the empty library.
     var body: some View {
+        let shown = settings.shownLibrary
         let entries = LibraryView.ordered(library.entries, settings.librarySort, covers)
         VStack(alignment: .leading, spacing: 40) {
             HStack(alignment: .firstTextBaseline, spacing: 40) {
-                Text(LibraryView.title(entries))
+                Text(LibraryView.title(shown, entries))
                     .font(.title2)
                     .bold()
-                // the books kept from before are shown while BookManager's
-                // list is asked for: a spinner says so
-                if !entries.isEmpty, !library.waitingFor.isEmpty {
+                // the books kept from before are shown while their list is
+                // asked for: a spinner says so
+                if !entries.isEmpty, !library.shownWaitingFor.isEmpty {
                     ProgressView()
                 }
                 Spacer()
                 if !entries.isEmpty {
-                    Button("Get books from BookManager") {
-                        getBooks()
+                    Button("Select Library") {
+                        selectLibrary()
                     }
                 }
                 Button("Menu") {
@@ -111,7 +121,7 @@ struct LibraryView: View {
         }
         .padding(80)
         .onAppear {
-            debugLog("library: shown - " + LibraryView.title(entries))
+            debugLog("library: shown - " + LibraryView.title(shown, entries))
             covers.want(entries)
         }
         .onChange(of: entries) { _, now in
@@ -136,11 +146,21 @@ struct LibraryView: View {
             try? await Task.sleep(nanoseconds: LibraryView.lookingSeconds * 1_000_000_000)
             lookedLongEnough = true
         }
+        // a web library shown: its list asked for, again every minute until
+        // it comes (nothing for BookManager's; a new task when the library
+        // shown changes)
+        .task(id: shown) {
+            while !Task.isCancelled {
+                library.lookShown()
+                try? await Task.sleep(nanoseconds: LibraryView.lookAgainSeconds * 1_000_000_000)
+            }
+        }
     }
 
-    /// The empty library: while BookManager is looked for, or its books
-    /// asked for, a spinner and what is happening; else what to do, the
-    /// BookManagers found, the button.
+    /// The empty library: while BookManager is looked for, or its books (or
+    /// a web library's list) asked for, a spinner and what is happening;
+    /// else what to do - the BookManagers found, or why the web library did
+    /// not answer - and Select Library.
     private var empty: some View {
         VStack(spacing: 30) {
             Spacer()
@@ -151,7 +171,7 @@ struct LibraryView: View {
                 Text(busy)
                     .font(.title3)
                     .multilineTextAlignment(.center)
-            } else {
+            } else if settings.shownLibrary == Libraries.bookManagerId {
                 Text("No books yet")
                     .font(.title)
                 Text("Books come from BookManager on your computer, on the same network.")
@@ -159,9 +179,15 @@ struct LibraryView: View {
                 Text(managersText)
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            } else {
+                Text("No books yet")
+                    .font(.title)
+                Text(webText)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
             }
-            Button("Get books from BookManager") {
-                getBooks()
+            Button("Select Library") {
+                selectLibrary()
             }
             .padding(.top, 20)
             Spacer()
@@ -173,10 +199,11 @@ struct LibraryView: View {
     /// being asked for, or (in the first seconds) BookManager being looked
     /// for; nil when it is not busy.
     private var busyText: String? {
-        let waiting = library.waitingFor
+        let waiting = library.shownWaitingFor
         if !waiting.isEmpty {
             return "Getting the books from " + waiting.joined(separator: ", ") + "..."
         }
+        guard settings.shownLibrary == Libraries.bookManagerId else { return nil }
         if link.managers.isEmpty, !lookedLongEnough {
             return "Looking for BookManager on this network..."
         }
@@ -195,31 +222,49 @@ struct LibraryView: View {
         .joined(separator: "\n")
     }
 
-    /// The library's title: how many books can be read, and how many not.
-    /// - Parameter entries: the books.
-    /// - Returns: "Library - 12 books available (3 unavailable)".
-    private static func title(_ entries: [LibraryEntry]) -> String {
+    /// A web library shown with no books: why ("" not asked yet).
+    private var webText: String {
+        let shown = settings.shownLibrary
+        let name = Libraries.name(shown)
+        if let why = library.webWhy[shown] {
+            return "The " + name + " library could not be reached (" + why + ").\n" +
+                "Check this Apple TV's internet connection - it is asked again every minute."
+        }
+        if library.webReachable.contains(shown) {
+            return "The " + name + " library has no books yet."
+        }
+        return "The " + name + " library will be asked for its books."
+    }
+
+    /// The library's title: its name, how many books can be read, and how
+    /// many not.
+    /// - Parameters:
+    ///   - shown: the library shown.
+    ///   - entries: the books.
+    /// - Returns: "BookManager - 12 books available (3 unavailable)".
+    private static func title(_ shown: String, _ entries: [LibraryEntry]) -> String {
+        let name = Libraries.name(shown)
         if entries.isEmpty {
-            return "Library - no books yet"
+            return name + " - no books yet"
         }
         let available = entries.filter(\.available).count
-        var text = "Library - \(available) book" + (available == 1 ? "" : "s") + " available"
+        var text = name + " - \(available) book" + (available == 1 ? "" : "s") + " available"
         if available < entries.count {
             text += " (\(entries.count - available) unavailable)"
         }
         return text
     }
 
-    /// Get books from BookManager: the link panel.
-    private func getBooks() {
-        debugLog("library: Get books from BookManager chosen")
-        link.openPanel()
+    /// Select Library: the libraries.
+    private func selectLibrary() {
+        guard !menu.isOpen, !chooser.isOpen, !link.panelOpen else { return }
+        chooser.open()
     }
 
     /// Select held on a cover: its menu.
     /// - Parameter entry: the book.
     private func held(_ entry: LibraryEntry) {
-        guard !menu.isOpen, !link.panelOpen else { return }
+        guard !menu.isOpen, !chooser.isOpen, !link.panelOpen else { return }
         debugLog("library: held " + entry.book.fileName)
         menu.open(for: entry)
     }
@@ -272,13 +317,15 @@ struct LibraryView: View {
     /// cannot be read; not just after its menu closed - the press let go).
     /// - Parameter entry: the book.
     private func chose(_ entry: LibraryEntry) {
-        guard !menu.isOpen, Date().timeIntervalSince(menu.closedAt) > 0.7 else { return }
+        guard !menu.isOpen, !chooser.isOpen, Date().timeIntervalSince(menu.closedAt) > 0.7,
+              Date().timeIntervalSince(chooser.closedAt) > 0.7 else { return }
         if let problem = covers.meta[entry.id]?.problem, !problem.isEmpty {
             debugLog("library: chose " + entry.book.fileName + " - " + problem)
             return
         }
         guard entry.available else {
-            debugLog("library: chose " + entry.book.fileName + " - unavailable (its BookManager is away)")
+            debugLog("library: chose " + entry.book.fileName + " - unavailable (" +
+                (entry.isWeb ? "its library's list has not come" : "its BookManager is away") + ")")
             return
         }
         debugLog("library: chose " + entry.book.fileName)
@@ -288,7 +335,8 @@ struct LibraryView: View {
 
 /// One book in the library: its cover picture (the package's, once read),
 /// else its title on a plain cover; faint with "Unavailable" over it while
-/// its BookManager is away; "Cannot be read" when the book says so
+/// its BookManager is away (or its web library's list has not come);
+/// "Cannot be read" when the book says so
 /// (copy-protected ...).
 struct LibraryCover: View {
     /// The book.

@@ -93,6 +93,11 @@ final class ReaderSettings {
     var playInBackground = false {
         didSet { save() }
     }
+    /// The library chosen in Select Library ("bookmanager", "public"; "" =
+    /// none chosen yet - `shownLibrary` decides).
+    var library = "" {
+        didSet { save() }
+    }
 
     /// Read back from UserDefaults.
     private init() {
@@ -118,6 +123,9 @@ final class ReaderSettings {
             if let value = kept["playInBackground"] as? Bool {
                 playInBackground = value
             }
+            if let value = kept["library"] as? String {
+                library = value
+            }
         }
     }
 
@@ -125,8 +133,22 @@ final class ReaderSettings {
     private func save() {
         UserDefaults.standard.set(["speed": Double(speed), "textSize": textSize, "highlight": highlight.rawValue,
                                    "highlightTrailing": highlightTrailing, "highlightWord": highlightWord,
-                                   "librarySort": librarySort.rawValue, "playInBackground": playInBackground],
+                                   "librarySort": librarySort.rawValue, "playInBackground": playInBackground,
+                                   "library": library],
                                   forKey: ReaderSettings.key)
+    }
+
+    /// The library shown: the one chosen, else BookManager's when this
+    /// Apple TV is paired with a BookManager, else Public (owner 11:50:
+    /// "default to BookManager though if it's connected" - a new install,
+    /// and App Review, see the public library's books at once).
+    var shownLibrary: String {
+        if Libraries.info(library) != nil {
+            return library
+        }
+        // read so the library is shown again after a pairing
+        _ = LinkModel.shared.pairings
+        return LinkSettings.tokensText.isEmpty ? Libraries.publicId : Libraries.bookManagerId
     }
 
     /// The next speed up (1) or down (-1), within the ones offered.

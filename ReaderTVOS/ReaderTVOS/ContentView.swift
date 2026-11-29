@@ -3,7 +3,8 @@
 import SwiftUI
 
 /// The window's content: the open book's page, else the library with the
-/// link panel or the library's menu over it when one is open. The Top
+/// link panel, Select Library or the library's menu over it when one is
+/// open. The Top
 /// Shelf's books are written from here and its addresses taken here.
 struct ContentView: View {
     /// The link (is its panel open?).
@@ -12,8 +13,10 @@ struct ContentView: View {
     private let book = BookModel.shared
     /// The library's menu (is it open?).
     private let menu = LibraryMenu.shared
+    /// Select Library (is it open?).
+    private let chooser = LibraryChooser.shared
 
-    /// BookManager's books (a Top Shelf choice waits for its book).
+    /// The libraries' books (a Top Shelf choice waits for its book).
     private let library = StreamLibrary.shared
 
     /// The page, or the library and the panel over it; the Top Shelf's
@@ -25,9 +28,11 @@ struct ContentView: View {
             } else {
                 ZStack {
                     LibraryView()
-                        .disabled(link.panelOpen || menu.isOpen)
+                        .disabled(link.panelOpen || menu.isOpen || chooser.isOpen)
                     if link.panelOpen {
                         LinkPanelView()
+                    } else if chooser.isOpen {
+                        LibraryChooserView()
                     } else if menu.isOpen {
                         LibraryMenuView()
                     }
@@ -40,7 +45,7 @@ struct ContentView: View {
         .onChange(of: book.isOpen) { _, _ in
             TopShelf.write()
         }
-        .onChange(of: library.entries) { _, _ in
+        .onChange(of: library.allEntries) { _, _ in
             TopShelf.tryOpen()
         }
         .onOpenURL { url in

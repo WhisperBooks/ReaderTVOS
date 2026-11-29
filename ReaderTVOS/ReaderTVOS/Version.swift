@@ -11,7 +11,7 @@ nonisolated enum Version {
     /// The minor version.
     static let minor = 0
     /// The number of the zip that last changed the app.
-    static let build = 35
+    static let build = 37
 
     /// "0.0.N".
     static var text: String { "\(major).\(minor).\(build)" }

@@ -1,0 +1,8 @@
+{
+  "library": 1,
+  "name": "Public",
+  "books": [
+    {"path": "a-scandal-in-bohemia.epub", "size": 27390563},
+    {"path": "a-christmas-carol.epub"}
+  ]
+}
