@@ -330,7 +330,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   the file's URL); the EPUBs on Cloudflare R2 (no egress charges -
   checked 19:40; $0.015 / GB-month past 10 GB) under a cheap domain of
   its own whose DNS is at Cloudflare (owner 19:43: moving epubunum.com's
-  DNS takes time). The reader reads the files by HTTP byte ranges (the
+  DNS takes time) - libunum.com, below. Owner 2026-11-29 11:04: the
+  library belongs to "a properly working app". The reader reads the files by HTTP byte ranges (the
   /book blocks and the audio's slice) straight from R2 - no token, no
   pairing, read-only. HTTPS only (ATS allows plain http on the local
   network only). The URLs live in the list, so the files can move
@@ -349,9 +350,25 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   so (UK GDPR: an IP is personal data even looked up and dropped). The
   same holds for link.epubunum.com and the leaderboard: what a server
   keeps from an app's calls is the app's collection.
+- THE ADDRESS (zip 35): https://public.libunum.com - libunum.com
+  registered at Cloudflare (2026-11-29, $11.17 a year; "public" because
+  the books are open), connected as the bucket's custom domain (R2 > the
+  bucket > Settings > Custom Domains > Add: R2 makes the DNS record
+  itself; Continue stays grey until the page is reloaded after the
+  domain turns Active), minimum TLS 1.2 (ATS needs 1.2; 1.3 would shut
+  out Windows 10's WinHTTP and Fire OS on Android 9). The owner's curl
+  11:24: 206, Content-Range bytes 0-99/27390563, application/epub+zip,
+  LHR, cf-cache-status DYNAMIC (Cloudflare does not cache .epub by
+  default - every read goes to R2; a Cache Rule later if reads grow):
+    curl -s -r 0-99 -D - -o /dev/null https://public.libunum.com/a-scandal-in-bohemia.epub
+  The r2.dev address below stays on until the readers use
+  public.libunum.com; then the owner disables it (the bucket's Settings
+  > Public Development URL > Disable). OPEN, THE OWNER'S: library.json at
+  library.epubunum.com (Plesk, as planned) or under libunum.com (a DNS
+  record at Cloudflare to the Plesk server) - asked 11:12.
 - THE TEST BUCKET (owner 2026-11-29 10:33): R2 bucket librivox-library,
   public through its r2.dev address (rate-limited by Cloudflare - for
-  testing only; the real address is a custom domain later):
+  testing only; public.libunum.com above is the real one):
   https://pub-a791ad073ab84a85b9a89366c0f43293.r2.dev - a-christmas-carol.epub
   (91.89 MB: Kyle M.'s LibriVox reading, 3 h 11 min, 64 kbps - the Long
   benchmark's) and a-scandal-in-bohemia.epub (27.39 MB), both the
@@ -369,7 +386,7 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   novel of ~8 h ~230 MB; 100 such books ~23 GB = ~$0.20 a month on R2
   (10 GB free, then $0.015 / GB-month; reads 10 M a month free, ~100 -
   300 reads an hour of listening; egress free; a whole-file download =
-  one read) + a domain ~$10 a year.
+  one read) + the domain $11.17 a year.
 - RIGHTS, per book: LibriVox's recordings are public domain (US); the
   text must be out of copyright in the UK / EU too (author dead 70+
   years); a Project Gutenberg text keeps Gutenberg's licence whole or
@@ -433,10 +450,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 ## Where it stands (2026-11-28 21:27, end of session 20)
 
 - THE REPOSITORY: the owner's push 1004f43 "Scroll update" = zips 01 -
-  32 (+ the shared schemes, xcshareddata/xcschemes: ReaderTVOS, TopShelf);
-  zip 32 = a new chapter shown from its top (owner 22:39 - not reported
-  on yet). Zips 33 - 34 (notes only; 34 carries 33's notes too) on top of
-  it; PULL FIRST and check they are in.
+  32 (+ the shared schemes, xcshareddata/xcschemes: ReaderTVOS, TopShelf),
+  then 35ac29c "r2 bucket" = zips 33 - 34, notes (checked 2026-11-29
+  11:00); zip 32 = a new chapter shown from its top (owner 22:39 - not
+  reported on yet). Zip 35 (notes) on top of 35ac29c; PULL FIRST and
+  check it is in.
 - WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
   pairing, the streamed library with covers, reading with the sound and
   the highlight, the menus, Control Centre, the Top Shelf.
@@ -458,12 +476,13 @@ that's less important than a properly functioning application")
    stops, Left / Right step a unit, Select on a word says it - Epubunum's
    uMain LearnStep / SayWords / UnitStart).
 4. Before external TestFlight / App Review: the public library (planned
-   below - App Review has no BookManager). ITS TEST BUCKET IS UP AND
-   SERVES BYTE RANGES (2026-11-29). Its first steps: library.json on
-   the Plesk site (Epubunum's web/, a site of its own -
-   library.epubunum.com: the list + counts by country, nothing per
-   person; tools/test_*.py style test against SQLite) - the owner makes
-   the subdomain; then the Apple TV's third source: a RandomAccessSource
+   below - App Review has no BookManager; owner 11:04: part of "a
+   properly working app"). ITS BUCKET SERVES BYTE RANGES AT
+   https://public.libunum.com (2026-11-29, zip 35). Its first steps:
+   library.json on the Plesk site (Epubunum's web/, a site of its own -
+   library.epubunum.com or under libunum.com, the owner's to say: the
+   list + counts by country, nothing per person; tools/test_*.py style
+   test against SQLite) - the owner makes the subdomain; then the Apple TV's third source: a RandomAccessSource
    over the EPUB's URL by HTTP Range (as RemoteFile over /book), the
    audio given to AVPlayer as the file's URL with the stored entry's
    offset (AVPlayer reads ranges itself - an AVAssetResourceLoader may be
@@ -622,4 +641,12 @@ NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
   zips 32 - 34 on top) and Next item 4 (the public library's first
   steps) written again.
 
-Last number used: 34
+## Zip 35 (on top of the push 35ac29c): notes only - the library's address, public.libunum.com
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(35).
+- Owner 11:04 - 11:24: the public library belongs to "a properly working
+  app"; libunum.com registered at Cloudflare, the bucket connected as
+  public.libunum.com (TLS 1.2 minimum), byte ranges confirmed by curl -
+  "The public library" above; Epubunum zip 467 the same.
+
+Last number used: 35
