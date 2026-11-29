@@ -19,6 +19,10 @@ nonisolated struct BookMeta: Codable, Equatable, Sendable {
     /// The book cannot be read: why ("" = it can - copy-protected, not an
     /// EPUB ...).
     var problem: String
+    /// The book's size when it was read (nil = read before zip 38): a book
+    /// listed with another size was made again - read again (owner 12:21,
+    /// the public books re-made under the same names).
+    var size: Int64?
 }
 
 /// What reading one book's package gave (from the work off the main actor).
@@ -103,12 +107,14 @@ final class CoverStore {
         return image
     }
 
-    /// The library's books: the available ones with no title known or no
-    /// cover file are read, one at a time.
+    /// The library's books: the available ones with no title known, no
+    /// cover file, or another size than when they were read (made again)
+    /// are read, one at a time.
     /// - Parameter entries: the library's books, in its order.
     func want(_ entries: [LibraryEntry]) {
         for entry in entries where entry.available && !tried.contains(entry.id) {
-            let known = meta[entry.id] != nil
+            // known only as the book it is now: the same size as when read
+            let known = meta[entry.id].map { $0.size == entry.book.size } ?? false
             let hasCover = coverFile(entry.id).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             if known && (hasCover || meta[entry.id]?.problem.isEmpty == false) {
                 continue
@@ -156,6 +162,11 @@ final class CoverStore {
         if let found = result.meta {
             meta[result.name] = found
             save()
+            if result.cover == nil, let file = coverFile(result.name) {
+                // a book made again without a cover: the old one goes
+                try? FileManager.default.removeItem(at: file)
+                images[result.name] = nil
+            }
             if let cover = result.cover, let file = coverFile(result.name) {
                 do {
                     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
@@ -204,7 +215,7 @@ final class CoverStore {
             do {
                 let package = try await EpubPackage.read(zip)
                 result.meta = BookMeta(title: package.title, author: package.author, identifier: package.identifier,
-                                       problem: "")
+                                       problem: "", size: source.size)
                 if !package.coverPath.isEmpty {
                     let picture = try await zip.data(package.coverPath)
                     result.cover = smaller(picture, pixels: pixels)
@@ -212,7 +223,8 @@ final class CoverStore {
             } catch let error as BookError {
                 // the book itself says it cannot be read (copy-protected, no
                 // package): kept, so it is not tried again
-                result.meta = BookMeta(title: "", author: "", identifier: "", problem: error.text)
+                result.meta = BookMeta(title: "", author: "", identifier: "", problem: error.text,
+                                       size: source.size)
             }
         } catch {
             result.why = "\(error)"

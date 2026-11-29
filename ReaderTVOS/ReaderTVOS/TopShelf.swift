@@ -79,6 +79,11 @@ enum TopShelf {
             if let source = covers.coverFile(entry.id), files.fileExists(atPath: source.path) {
                 cover = source.lastPathComponent
                 let target = folder.appendingPathComponent(cover)
+                // a cover made again (the book re-made) replaces the shelf's
+                if files.fileExists(atPath: target.path),
+                   !files.contentsEqual(atPath: source.path, andPath: target.path) {
+                    try? files.removeItem(at: target)
+                }
                 if !files.fileExists(atPath: target.path) {
                     try? files.copyItem(at: source, to: target)
                 }

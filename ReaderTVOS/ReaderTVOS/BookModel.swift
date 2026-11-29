@@ -222,6 +222,22 @@ final class BookModel {
     /// A book is open.
     var isOpen: Bool { entry != nil }
 
+    /// The blocks the lit word and its phrase / sentence are in (the page
+    /// gives the highlight to those only - zip 39).
+    /// - Returns: their ids.
+    func blocksLit() -> Set<Int> {
+        var result: Set<Int> = []
+        if let block = blockOf[currentId] {
+            result.insert(block)
+        }
+        for id in litIds {
+            if let block = blockOf[id] {
+                result.insert(block)
+            }
+        }
+        return result
+    }
+
     /// Opens a book of the library at the chapter it was left at.
     /// - Parameter book: the book.
     func open(_ book: LibraryEntry) {

@@ -180,7 +180,7 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
    box has ~1.2 GB free: with 1 GiB kept free a book never fits);
    LEARN TO READ (outstanding; owner 21:27: "less important than a
    properly functioning application").
-7. NOT BUILT YET (zip 37): the libraries - Select Library (BookManager
+7. BUILT, STREAMS (zip 37, owner 12:21): the libraries - Select Library (BookManager
    / Public), Public's list from public.libunum.com, its books and audio
    read by HTTP ranges ("The public library").
 
@@ -395,8 +395,9 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   publisher's DRM is the lending library's open policy question
   (Epubunum's CLAUDE.md) - the reader refuses protected books today.
 - THE LIST (zip 37), what the reader needs of /books and no more:
-  {"library":1,"name":"Public","books":[{"path":"a-scandal-in-bohemia.epub",
-  "size":27390563},{"path":"a-christmas-carol.epub"}]} - path a name
+  {"library":1,"name":"Public","books":[{"path":"a-scandal-in-bohemia.epub"},
+  {"path":"a-christmas-carol.epub"}]} (sizes left out since zip 38 - the
+  books are being re-made, a stale size breaks the ZIP's reading) - path a name
   beside the list (or an https address of its own); size optional (a
   book with none is asked a 1-byte range once, its size from
   Content-Range; unavailable when that fails). Title, author and cover
@@ -487,6 +488,16 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 - SwiftUI's onChange sees changes, never a view's first value: anything
   that must happen when a view appears with its state already set needs
   onAppear too (zip 16: the book opened at the chapter's start).
+- A BLOCK IS GIVEN THE HIGHLIGHT ONLY WHEN IT IS IN IT (zip 39):
+  BookView passes lit / around to the blocks BookModel.blocksLit() names
+  and "" / [] to the rest, BlockText is Equatable (.equatable()), so a
+  new word redraws one or two blocks, not the chapter. A Gutenberg book
+  can be ONE chapter (A Christmas Carol: 659 paragraphs, 26,011 clips) -
+  every word redrew all of it on the 2017 box: "very jerky sync".
+- THE UNIT'S GAPS: everything between the unit's first and last piece in
+  a block is lit (zip 39) - never test a gap by "no id": Gutenberg's
+  chapter <div id=...> puts an id on every space ("a black space between
+  words").
 - Views keyed by ids that repeat across content (the blocks 0, 1, 2 ... of
   every chapter) are kept by SwiftUI, and onGeometryChange reports only
   changes: the column takes .id(chapter) (zip 32).
@@ -518,7 +529,13 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   reported on yet). Zips 35 - 36 (notes) and 37 (Select Library, the
   Public library streamed) on top of 35ac29c; PULL FIRST and check they
   are in.
-- ZIP 37 NOT BUILT YET: Select Library and Public - see its section.
+- ZIP 37 BUILT (owner 12:21): "The public server does, however, work
+  and stream". "The books show differently - this may be owing to the
+  fact that they're older Builder output - going to re-do them": the two
+  public EPUBs are being re-made with today's EpubBuilder and uploaded
+  under the same names (zip 38 reads a re-made book's title and cover
+  again). If they still show differently after that: ask what differs
+  (a screenshot / the log) before guessing.
 - WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
   pairing, the streamed library with covers, reading with the sound and
   the highlight, the menus, Control Centre, the Top Shelf.
@@ -766,4 +783,50 @@ bucket); README.md, CLAUDE.md.
   the new files (none known - the loader is nonisolated, its state on
   its own queue).
 
-Last number used: 37
+## Zip 38 (on top of zip 37): a re-made book's title and cover read again; library.json without sizes
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/CoverStore.swift,
+TopShelf.swift, Version.swift (38); public/library.json; CLAUDE.md.
+- Owner 12:21: zip 37 streams from public.libunum.com; the books "show
+  differently" - older EpubBuilder output, to be re-made and uploaded
+  under the same names.
+- A re-made book keeps its name, so the title, author and cover read
+  before were kept (CoverStore read a book once). Now BookMeta keeps the
+  size the book had when read; a book listed with another size is read
+  again, and a cover it no longer has is removed. Titles read before
+  this zip have no size: every book is read again once (a few blocks
+  each). The Top Shelf's copy of a cover is replaced when it differs.
+- public/library.json without sizes: the reader asks each book its size
+  (a 1-byte range) - a size written by hand goes stale when a book is
+  re-made, and a wrong size breaks the ZIP's reading. UPLOAD IT AGAIN.
+- TO SEE: after the re-made books and this library.json are uploaded,
+  the Public library shows their new titles and covers (log "cover: ...
+  " for each, once); BookManager's books are each read once again on the
+  first run of this build, then not.
+
+## Zip 39 (on top of zip 38): the spaces in the lit sentence; the page redraws only the lit blocks
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookView.swift,
+BookModel.swift, Version.swift (39); CLAUDE.md.
+- Owner 13:20, the two LibriVox test books sent (audio stripped):
+  "Scandal has a black space between words. Carol has very jerky sync
+  (plus a few black spaces but not as bad)".
+- The black spaces: BlockText lit a gap between two words of the unit
+  only when it had NO id - Project Gutenberg's books wrap each chapter
+  in <div class="chapter" id="pgepubid...">, so every space carried that
+  id and stayed the page's colour (dark) between the lit words. Now
+  everything from the unit's first piece to its last in the block is
+  lit. The books are not at fault (valid EPUB; how the Delphi readers
+  draw these gaps not checked).
+- The jerky sync: Carol's text is one XHTML (904 KB, 659 paragraphs,
+  26,011 clips in one SMIL) - each new word gave every BlockText a new
+  lit id, so SwiftUI drew all 659 again, three or four times a second.
+  Now only the blocks with the word or its unit get them (blocksLit) and
+  BlockText is Equatable. Its clips themselves are sound (none backwards,
+  overlapping or empty; 443 gaps over 1 s).
+- TO SEE: Scandal and Carol in Sentence mode - the sentence one band
+  with no dark spaces, the word over it; Carol's highlight keeps time
+  with the voice as Scandal's does. The log is unchanged.
+- NOT KNOWN UNTIL IT RUNS: whether drawing was all of Carol's jerkiness
+  (the page's centring measures the lit block's line with TextKit at
+  each new line - cached per chapter; opening Carol parses 904 KB once).
+
+Last number used: 39

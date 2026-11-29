@@ -78,11 +78,18 @@ struct BookView: View {
             colors.unit = colors.word
         }
         let chapter = book.chapter
+        // only the blocks the word and its phrase / sentence are in are
+        // given them: the others' inputs stay the same and are not drawn
+        // again (zip 39: A Christmas Carol is one chapter of 659 paragraphs
+        // - every word redrew them all, "very jerky sync")
+        let litBlocks = book.blocksLit()
         return ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 ForEach(book.blocks) { block in
-                    BlockText(block: block, lit: book.currentId, around: book.litIds,
+                    let on = litBlocks.contains(block.id)
+                    BlockText(block: block, lit: on ? book.currentId : "", around: on ? book.litIds : [],
                               size: settings.textSize, colors: colors)
+                        .equatable()
                         .onGeometryChange(for: CGRect.self) { proxy in
                             proxy.frame(in: .named(BookView.space))
                         } action: { frame in
@@ -258,7 +265,7 @@ struct BookView: View {
 /// and TEpubView's defaults): warm paper by day; in dark mode a dark page,
 /// the word on a dark amber and the phrase / sentence on a dark blue (owner
 /// 19:04: "We don't have blue background and brown word like other apps").
-struct PageColors {
+struct PageColors: Equatable {
     /// The page.
     var page: Color
     /// The text.
@@ -295,8 +302,10 @@ struct PageColors {
     }
 }
 
-/// One block of the page, the text being read lit.
-struct BlockText: View {
+/// One block of the page, the text being read lit. Equatable: the page
+/// gives a block the lit word and unit only when they are in it, so the
+/// others compare equal and are not drawn again (zip 39).
+struct BlockText: View, Equatable {
     /// The block.
     let block: TextBlock
     /// The id of the word being read ("" = none).
@@ -311,6 +320,17 @@ struct BlockText: View {
 
     /// The highlight's colour: the other readers' amber.
     static let amber = Color(red: 1.0, green: 0.745, blue: 0.157)
+
+    /// The same block drawn the same way (a chapter's blocks never change:
+    /// a new chapter is new views - BookView's .id(chapter)).
+    /// - Parameters:
+    ///   - a: one.
+    ///   - b: the other.
+    /// - Returns: they draw alike.
+    static func == (a: BlockText, b: BlockText) -> Bool {
+        a.block.id == b.block.id && a.block.segments.count == b.block.segments.count && a.lit == b.lit &&
+            a.around == b.around && a.size == b.size && a.colors == b.colors
+    }
 
     /// A heading large and bold, a paragraph at the reading size, a note
     /// smaller on a shade of its own (BlockStyle: the page's centring
@@ -345,16 +365,15 @@ struct BlockText: View {
     /// other readers' highlight).
     private var text: AttributedString {
         let segments = block.segments
-        // in the lit phrase / sentence: a piece of it, or a gap (a space, a
-        // comma - no id) with pieces of it on both sides
+        // in the lit phrase / sentence: a piece of it, or anything between
+        // its first and last piece in this block - the spaces and commas
+        // between its words, whatever ids they carry (zip 39: Gutenberg's
+        // chapter <div id=...> gave every space an id, so the spaces were
+        // left unlit - "a black space between words")
         var member = segments.map { $0.isIn(lit) || $0.ids.contains(where: { around.contains($0) }) }
-        if !around.isEmpty {
-            for index in segments.indices where !member[index] && segments[index].ids.isEmpty {
-                let before = segments[..<index].lastIndex(where: { !$0.ids.isEmpty })
-                let next = segments[(index + 1)...].firstIndex(where: { !$0.ids.isEmpty })
-                if let before, let next, member[before], member[next] {
-                    member[index] = true
-                }
+        if !around.isEmpty, let first = member.firstIndex(of: true), let last = member.lastIndex(of: true) {
+            for index in first...last {
+                member[index] = true
             }
         }
         var result = AttributedString()
