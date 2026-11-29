@@ -300,10 +300,13 @@ struct LibraryView: View {
             }
             .map { $0.entry }
         case .recent:
+            // when any copy of the book was opened (its identity - zip 41)
             let opened = BookModel.openedTimes()
+            let times = Dictionary(titled.map { ($0.entry.id, BookModel.openedTime(of: $0.entry, opened)) },
+                                   uniquingKeysWith: { first, _ in first })
             return titled.sorted { a, b in
-                let first = opened[a.entry.id] ?? 0
-                let second = opened[b.entry.id] ?? 0
+                let first = times[a.entry.id] ?? 0
+                let second = times[b.entry.id] ?? 0
                 if first != second {
                     return first > second
                 }

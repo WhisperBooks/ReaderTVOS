@@ -159,7 +159,7 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   of 2017 (AppleTV6,2), which tvOS 27 dropped - it stays on 26. Anything
   of tvOS 27 only goes behind `if #available(tvOS 27, *)`.
 
-## The plan - where each step stands (2026-11-28 21:27)
+## The plan - where each step stands (2026-11-29 13:55)
 
 1. DONE: the project, Version, the debug log, the library screen.
 2. DONE: the link - Bonjour + /info watching, the link panel and
@@ -180,9 +180,10 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
    box has ~1.2 GB free: with 1 GiB kept free a book never fits);
    LEARN TO READ (outstanding; owner 21:27: "less important than a
    properly functioning application").
-7. BUILT, STREAMS (zip 37, owner 12:21): the libraries - Select Library (BookManager
-   / Public), Public's list from public.libunum.com, its books and audio
-   read by HTTP ranges ("The public library").
+7. DONE (zips 37 - 41, tested): the libraries - Select Library
+   (BookManager / Public), Public's list from public.libunum.com, its
+   books and audio read by HTTP ranges, a book known by its
+   dc:identifier ("The public library").
 
 ## The project
 
@@ -299,6 +300,11 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   A new use of one of Apple's required-reason APIs (file dates, disk
   space, UserDefaults, the system's boot time, the active keyboards)
   goes in it in the same zip.
+- UIRequiredDeviceCapabilities = [arm64] in BOTH Info.plists (zip 43):
+  the first upload (14:17) was refused - "Invalid Bundle. Your binary,
+  'com.epubunum.reader.TopShelf', has a 64-bit architecture slice, so
+  you must include the "arm64" value for the UIRequiredDeviceCapabilities
+  key"; Xcode's templates did not write it.
 - ITSAppUsesNonExemptEncryption = NO (ReaderTVOS-Info.plist, zip 17):
   plain HTTP on the home network, nothing encrypted by the app - App
   Store Connect does not ask at each upload.
@@ -309,8 +315,13 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
 - The Home screen's name: "epubunum" (owner 19:47) - CFBundleDisplayName
   in ReaderTVOS-Info.plist (zip 18), not Xcode's Display Name field (left
   empty: two places would disagree).
-- OPEN, THE OWNER'S: the App Store Connect record - one app with the iPhone / iPad
-  (Universal Purchase, the same bundle); App Review sees an empty library
+- THE RECORD EXISTS (seen 2026-11-29 14:07): "epubunum reader", Apple ID
+  6840623273, bundle com.epubunum.reader, SKU com.epubunum.reader, tvOS
+  1.0 Prepare for Submission; iOS goes in it later (its Add Platform -
+  owner 14:02: not macOS: the Mac reader's bundle id is "EpubReader",
+  the Mac App Store needs the App Sandbox, desktops go to Steam). The
+  store page's version (1.0) must equal the build's before a submission.
+  The app is FREE (owner 13:54). OPEN, THE OWNER'S: App Review sees an empty library
   without BookManager (the review notes say so, a video; or a public-
   domain read-along book in the app - not decided); Back in the library
   (Apple expects the Home screen).
@@ -494,6 +505,12 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   new word redraws one or two blocks, not the chapter. A Gutenberg book
   can be ONE chapter (A Christmas Carol: 659 paragraphs, 26,011 clips) -
   every word redrew all of it on the 2017 box: "very jerky sync".
+- A BOOK'S IDENTITY IS ITS dc:identifier (zip 41): "id:" + it once the
+  package is read (CoverStore's titles, the open itself), else its name.
+  The place ("places", "placeIds") and Recent ("opened") are kept under
+  it, "openedCopy" says which copy was opened last (the Top Shelf opens
+  that one). Covers and titles stay per copy (by name). Never key what
+  belongs to the BOOK by its name again.
 - THE UNIT'S GAPS: everything between the unit's first and last piece in
   a block is lit (zip 39) - never test a gap by "no id": Gutenberg's
   chapter <div id=...> puts an id on every space ("a black space between
@@ -520,53 +537,62 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   (insets 60 at the top while Control Centre is over the app); no Local
   Network question.
 
-## Where it stands (2026-11-28 21:27, end of session 20)
+## Where it stands (2026-11-29 13:55, end of session 21 - THE TVOS WORK PAUSED)
 
-- THE REPOSITORY: the owner's push 1004f43 "Scroll update" = zips 01 -
-  32 (+ the shared schemes, xcshareddata/xcschemes: ReaderTVOS, TopShelf),
-  then 35ac29c "r2 bucket" = zips 33 - 34, notes (checked 2026-11-29
-  11:00); zip 32 = a new chapter shown from its top (owner 22:39 - not
-  reported on yet). Zips 35 - 36 (notes) and 37 (Select Library, the
-  Public library streamed) on top of 35ac29c; PULL FIRST and check they
-  are in.
-- ZIP 37 BUILT (owner 12:21): "The public server does, however, work
-  and stream". "The books show differently - this may be owing to the
-  fact that they're older Builder output - going to re-do them": the two
-  public EPUBs are being re-made with today's EpubBuilder and uploaded
-  under the same names (zip 38 reads a re-made book's title and cover
-  again). If they still show differently after that: ask what differs
-  (a screenshot / the log) before guessing.
-- WORKS on the owner's Apple TV 4K (2017): finding BookManager (Bonjour),
-  pairing, the streamed library with covers, reading with the sound and
-  the highlight, the menus, Control Centre, the Top Shelf.
-- TESTFLIGHT: not uploaded yet (owner 19:21: "At some point soon I
-  should archive"). "The App Store and TestFlight" above has the steps;
-  the TopShelf target's Version / Build must match the app's.
-- NOT BUILT on the newer Apple TV yet (owner 17:53: one next week).
+- Owner 13:55: "That's the end of TVOS for now - unless there is
+  something I've forgotten. Everything has been tested (just not
+  thoroughly)". Session 21 = zips 35 - 42: the library's domain
+  (public.libunum.com), Select Library and the Public library streamed
+  (37), re-made books read again (38), the sentence's spaces and Carol's
+  jerky sync (39), held Up (40), a book known by its dc:identifier (41),
+  this handover (42).
+- THE REPOSITORY: the owner's push 35ac29c "r2 bucket" = zips to 34;
+  zips 35 - 42 on top of it. PULL FIRST and check every file of them is
+  in (the owner applied and built each; not pushed when this was
+  written).
+- WORKS on the owner's Apple TV 4K (2017): BookManager (Bonjour,
+  pairing, the streamed library with covers), the Public library
+  streamed from public.libunum.com (list 0.6 s, books open in ~0.5 s,
+  the audio by ranges), reading with the sound and the highlight, the
+  menus, Select Library, Control Centre, the Top Shelf. Zips 40 - 41
+  tested "just not thoroughly".
+- THE OWNER'S DECISIONS (13:54): the app is FREE; library.json will come
+  from library.epubunum.com for real (the Plesk PHP with the counts by
+  country - Libraries.directory's listURL changes then; the list gives
+  each book's full https://public.libunum.com/... address, which the
+  reader takes); the owner knows how to archive - no archive steps.
+- TESTFLIGHT: not uploaded yet. Internal testers need no review - it can
+  go up now: Version 0.0.N / Build N on the app AND the TopShelf target.
+  ITSAppUsesNonExemptEncryption = NO still holds (the public library's
+  HTTPS is URLSession's - exempt); if App Store Connect asks anyway
+  (CryptoKit is linked - CoverStore's SHA256 of a cover's name): "uses
+  encryption: yes, exempt: yes".
+- NOT BUILT on the newer Apple TV yet.
 
-## Next, in this order (owner 21:27: "Learn to read is outstanding but
-that's less important than a properly functioning application")
+## Next, in this order (when the TVOS work resumes)
 
 1. Whatever the owner finds wrong in what is built - the log first.
-2. On the new Apple TV: copies in Caches (StreamCacheBook as the Delphi
+2. Before external TestFlight / the App Store, the owner's: the App
+   Store Connect record (one free app with the iPhone / iPad, bundle
+   com.epubunum.reader); Back at the library (Apple expects the Home
+   screen; Epubunum's TV rule keeps the app); a privacy policy URL on
+   www.epubunum.com (nothing kept per person - the public library's
+   counts by country); the public books' rights (Carol is Project
+   Gutenberg #46: its licence whole, or every mention of Gutenberg
+   out); library.json on library.epubunum.com (Epubunum's web/ - then
+   Libraries.directory's address here).
+3. On the new Apple TV: copies in Caches (StreamCacheBook as the Delphi
    reader's uStreamBook: room = (free + copies - 1 GiB) / 2, least used
    deleted first; the audio of a copy given to AVPlayer from the file),
    offers taken + POST /taken, Remove the copy on this device (a row in
    the book's menu); the 2017 box stays the oldest-tvOS test.
-3. Learn to read (the other readers': the unit lit, Play says it and
+4. Learn to read (the other readers': the unit lit, Play says it and
    stops, Left / Right step a unit, Select on a word says it - Epubunum's
    uMain LearnStep / SayWords / UnitStart).
-4. The public library (above; owner 11:04: part of "a properly working
-   app" - needed before external TestFlight / App Review). Zip 37 = the
-   Apple TV's side (Select Library, the list from the bucket, the book
-   and its audio by ranges): BUILD AND TEST IT FIRST. Then: where
-   library.json lives for real (the owner's); the other readers' side
-   (Epubunum's uStreamBook / uReaderStreams - an EpubUnum zip); the
-   directory read from the web when a second library comes. Back at the
-   library (Apple expects the Home screen; Epubunum's TV rule keeps the
-   app - the owner's to decide).
+5. The directory of libraries read from the web when a second library
+   (a publisher's) comes.
 
-## Owed to Epubunum (one EpubUnum zip at the end of the TVOS work)
+## Owed to Epubunum - DELIVERED as EpubUnum zip 469 (2026-11-29, the end of the TVOS work)
 
 - notes/Link-protocol.md: the web libraries beside BookManager's -
   library.json's form (THE LIST above), books read by HTTP Range, the
@@ -575,8 +601,14 @@ that's less important than a properly functioning application")
   11:50) for the Delphi readers; the library's address public.libunum.com
   is in it already (zips 467 - 468); the rule "only ReaderTVOS zips
   while the work is on the Apple TV".
-- public/library.json moved to web/ (or wherever the owner puts the
-  real list).
+- library.epubunum.com (owner 13:54: library.json "will eventually come
+  from library.epubunum.com"): a Plesk PHP site in web/ - the list +
+  counts by country, nothing per person - the next piece of work, not
+  this notes zip; public/library.json is its seed.
+- The lending library's note: the Apple TV keys a book by its
+  dc:identifier since zip 41 (places, Recent, the Top Shelf); the Delphi
+  readers still key by file name (RecentIndexOf, the index's / covers'
+  MD5 of the name) - the same change is theirs to make.
 - demos/common/uVersion.pas: that zip's number.
 
 ## Zip 26 (on top of the push 7ae04cd): the Top Shelf - "Continue reading"
@@ -829,4 +861,74 @@ BookModel.swift, Version.swift (39); CLAUDE.md.
   (the page's centring measures the lit block's line with TextKit at
   each new line - cached per chapter; opening Carol parses 904 KB once).
 
-Last number used: 39
+## Zip 40 (on top of zip 39): a held Up / Down over blocks with no clip does not start the sound again
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookModel.swift,
+Version.swift (40); CLAUDE.md.
+- Owner 13:40, a public library run's log (EpubReader-debug.log): the
+  public library works - list 0.6 s with both sizes asked, covers 0.5 /
+  0.7 s, books open in 0.4 / 0.5 s, the audio's first piece ~0.2 s
+  after Play, no piece failed; the re-made Scandal is 27,390,464 bytes
+  (the old list's 27,390,563 would have broken it). 13:42 "both - get it
+  over": this zip and zip 41.
+- The log (13:29:32, BookManager's Scandal): a held Up at chapter 3's
+  top logged "playing from clip 1" eight times, 0.12 s apart - each
+  repeat moved the cursor onto another block with no clip (the heading,
+  the blocks before the first clip) and play() started clip 1 again.
+  Now move() starts the sound only when the clip it would start at
+  (startIndex, play()'s choice) is not the one lit.
+- TO SEE: playing, hold Up into a chapter's heading - the voice goes on
+  (no restart), the log has one "playing from clip 1", not a string.
+
+## Zip 41 (on top of zip 40): a book is known by its dc:identifier - one place for both copies
+NO PROJECT CHANGE. Files: ReaderTVOS/ReaderTVOS/BookModel.swift,
+LibraryView.swift, TopShelf.swift, Version.swift (41); CLAUDE.md.
+- Owner 13:40 log: Public's A Christmas Carol opened "from the start"
+  while BookManager's opened "from the word it was left at", and the Top
+  Shelf showed 5 books - the place and the Recent time were kept by the
+  book's NAME (bookmanager://.../a_christmas_carol.epub and
+  library://public/a-christmas-carol.epub are two names). 13:42 "both -
+  get it over".
+- Now BookModel.identity(of:) = "id:" + the package's dc:identifier
+  (http://www.gutenberg.org/46 for Carol, .../1661#a-scandal-in-bohemia
+  for Scandal), else the name. open() notes the time under it (the
+  library's titles know it once the cover was read) and the copy opened
+  ("openedCopy"); opened() takes it from the package itself and moves
+  the time if it differed (a failed open changes nothing). The place is
+  read under the identity, else under a name it was kept under before
+  this zip (this copy's, else the same book's copy opened last), and
+  saved under the identity. Recent sorts by any copy's time; the Top
+  Shelf lists each book once, the copy opened last (else one that can be
+  read). Two editions with one identifier share a place.
+- TO SEE: open BookManager's Carol, read a little, Back; Select Library >
+  Public, open Carol - it opens at the same word ("plays when shown -
+  from the word it was left at"); the Top Shelf has Carol once. The
+  first open of each book with this build moves its old place over.
+
+## Zip 42 (on top of zip 41): notes only - session 21's handover, the TVOS work paused
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(42).
+- Owner 13:45 - 13:55: the Gutenberg div question (the Delphi readers
+  are not affected: TEpubView lights the text range from the unit's
+  first word to its last - Skia's GetRectsForRange - not by ids); the
+  app is free; library.json will come from library.epubunum.com; "I
+  know how to archive"; "That's the end of TVOS for now". "Where it
+  stands", "Next" and the plan written again; Epubunum's owed notes =
+  EpubUnum zip 469.
+
+## Zip 43 (on top of zip 42): UIRequiredDeviceCapabilities arm64 - the upload refused the Top Shelf
+PROJECT CHANGE - DELIVERED IN THE ZIP: the two Info.plist files
+(ReaderTVOS/TopShelf/Info.plist, ReaderTVOS/ReaderTVOS-Info.plist), one
+key added to each; nothing in project.pbxproj. Close Xcode before
+unzipping. Files: those two, ReaderTVOS/ReaderTVOS/Version.swift (43);
+CLAUDE.md.
+- Owner 14:17, the first upload to App Store Connect: "Invalid Bundle.
+  Your binary, 'com.epubunum.reader.TopShelf', has a 64-bit architecture
+  slice, so you must include the "arm64" value for the
+  UIRequiredDeviceCapabilities key". Added to the extension's and (so the
+  next upload is not refused for it) the app's.
+- The record found (14:04 - 14:07): "The App Store and TestFlight" above.
+- TO SEE: Version 0.0.43 / Build 43 on the ReaderTVOS AND TopShelf
+  targets, Product > Archive, Distribute App - the upload passes; the
+  build in TestFlight after Apple's processing.
+
+Last number used: 43

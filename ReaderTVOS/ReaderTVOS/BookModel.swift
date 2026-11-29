@@ -11,7 +11,9 @@ import Observation
 /// read lit and the page following it. Opened from the library (streamed
 /// from its BookManager or its web library); each chapter
 /// read when it is shown, off the main actor. The chapter a book was left
-/// at is kept between runs (UserDefaults "places"). Main thread only.
+/// at is kept between runs (UserDefaults "places"), by the book's
+/// identity - its dc:identifier, so the same book in BookManager's library
+/// and Public's is one book (zip 41). Main thread only.
 @Observable
 final class BookModel {
     /// A chapter: its document, and its media overlay ("" = none). Made off
@@ -44,8 +46,11 @@ final class BookModel {
     /// UserDefaults' key of the places' words (a book's text id read last).
     private static let placeIdsKey = "placeIds"
     /// UserDefaults' key of when each book was last opened (the library's
-    /// Recent order): a book's name to seconds since 1970.
+    /// Recent order): a book's identity to seconds since 1970.
     private static let openedKey = "opened"
+    /// UserDefaults' key of the copy of each book opened last: its identity
+    /// to the copy's name (the Top Shelf opens that copy).
+    private static let copyKey = "openedCopy"
     /// The place is kept at most this often while reading, seconds.
     private static let saveEvery: TimeInterval = 2
     /// Sentence back within this long of the sentence's start (playing)
@@ -55,6 +60,9 @@ final class BookModel {
 
     /// The book open (nil = the library is shown).
     private(set) var entry: LibraryEntry?
+    /// Its identity (BookModel.identity): its place and its time in
+    /// Recent are kept under it.
+    private var identity = ""
     /// Its title.
     private(set) var title = ""
     /// It is being opened, or a chapter read: what is happening ("" = not).
@@ -249,9 +257,8 @@ final class BookModel {
         stopSound()
         generation += 1
         let mine = generation
-        var opened = BookModel.openedTimes()
-        opened[book.id] = Date().timeIntervalSince1970
-        UserDefaults.standard.set(opened, forKey: BookModel.openedKey)
+        identity = BookModel.identity(of: book)
+        BookModel.noteOpened(book.id, identity)
         entry = book
         self.source = source
         contents = []
@@ -275,10 +282,12 @@ final class BookModel {
             var found: [Chapter] = []
             var toc: [ContentsItem] = []
             var why = ""
+            var identifier = ""
             do {
                 let archive = try await ZipArchive(source: source)
                 let package = try await EpubPackage.read(archive)
                 opened = archive
+                identifier = package.identifier
                 for id in package.spine {
                     guard let item = package.items[id], item.mediaType.contains("html") else { continue }
                     let overlay = package.items[item.mediaOverlay]?.path ?? ""
@@ -302,8 +311,9 @@ final class BookModel {
             let items = toc
             let reason = why
             let calls = source.callCount
+            let id = identifier
             await MainActor.run {
-                BookModel.shared.opened(mine, archive, list, items, reason, calls, start)
+                BookModel.shared.opened(mine, archive, list, items, reason, calls, start, id)
             }
         }
     }
@@ -444,13 +454,18 @@ final class BookModel {
     }
 
     /// Moves the page a block up (-1) or down (1); while playing, the sound
-    /// goes on from there.
+    /// goes on from there - unless it would start at the clip already lit
+    /// (zip 40: a held Up over a chapter's heading and the blocks before its
+    /// first clip started clip 1 again at every repeat, every 0.12 s).
     /// - Parameter step: -1 or 1.
     func move(_ step: Int) {
         let next = min(max(cursor + step, 0), max(blocks.count - 1, 0))
         guard next != cursor else { return }
         cursor = next
         if playing {
+            if !clips.isEmpty, startIndex() == litIndex {
+                return
+            }
             play()
         } else {
             // the word lit before is no longer the place
@@ -480,15 +495,19 @@ final class BookModel {
             debugLog("sound: chapter \(chapter + 1) has no media overlay - nothing to play")
             return
         }
-        // the word lit (the place kept, a pause) when it is on the cursor's
-        // block; else the first clip at or after that block
+        startClip(startIndex())
+    }
+
+    /// The clip Play starts at: the word lit (the place kept, a pause) when
+    /// it is on the cursor's block; else the first clip at or after that
+    /// block.
+    /// - Returns: the clip's index (0 when there are none).
+    private func startIndex() -> Int {
         if !currentId.isEmpty, blockOf[currentId] == cursor,
            let lit = clips.firstIndex(where: { $0.textId == currentId }) {
-            startClip(lit)
-            return
+            return lit
         }
-        let start = clips.firstIndex { (blockOf[$0.textId] ?? -1) >= cursor } ?? 0
-        startClip(start)
+        return clips.firstIndex { (blockOf[$0.textId] ?? -1) >= cursor } ?? 0
     }
 
     /// Plays from a clip: its audio loaded when it is another file.
@@ -615,18 +634,18 @@ final class BookModel {
     /// on the cursor's block).
     /// - Parameter force: now (else at most every 2 s).
     private func savePlace(force: Bool) {
-        guard let book = entry, !chapters.isEmpty, busy.isEmpty else { return }
+        guard entry != nil, !identity.isEmpty, !chapters.isEmpty, busy.isEmpty else { return }
         guard force || Date().timeIntervalSince(savedAt) >= BookModel.saveEvery else { return }
         savedAt = Date()
         var places = BookModel.places()
-        places[book.id] = chapter
+        places[identity] = chapter
         UserDefaults.standard.set(places, forKey: BookModel.placesKey)
         var word = currentId
         if word.isEmpty {
             word = clips.first(where: { (blockOf[$0.textId] ?? -1) >= cursor })?.textId ?? ""
         }
         var ids = UserDefaults.standard.dictionary(forKey: BookModel.placeIdsKey) as? [String: String] ?? [:]
-        ids[book.id] = word
+        ids[identity] = word
         UserDefaults.standard.set(ids, forKey: BookModel.placeIdsKey)
     }
 
@@ -682,8 +701,9 @@ final class BookModel {
     ///   - why: why not, when it was not opened.
     ///   - calls: the calls made, for the log.
     ///   - start: when the open began.
+    ///   - identifier: the package's dc:identifier ("" = none).
     private func opened(_ mine: Int, _ archive: ZipArchive?, _ list: [Chapter], _ items: [ContentsItem],
-                        _ why: String, _ calls: Int, _ start: Date) {
+                        _ why: String, _ calls: Int, _ start: Date, _ identifier: String) {
         guard mine == generation, let book = entry else { return }
         let took = String(format: "%.1f s", Date().timeIntervalSince(start))
         guard let archive, why.isEmpty else {
@@ -698,11 +718,24 @@ final class BookModel {
         let read = list.filter { !$0.overlay.isEmpty }.count
         debugLog("book: " + book.book.fileName + " open - \(list.count) chapter(s), \(read) read aloud, " +
             "\(items.count) in the contents (\(calls) call(s), " + took + ")")
+        // the identity from the package itself (the library's titles may
+        // not have had it): the time in Recent moved to it
+        let known = BookModel.identity(name: book.id, identifier: identifier)
+        if known != identity {
+            BookModel.forget(identity)
+            identity = known
+            BookModel.noteOpened(book.id, identity)
+            TopShelf.write()
+        }
         // a book read before: its chapter, the word lit; a new one: the first
         // chapter read aloud (its start - the other readers' first clip)
-        let kept = BookModel.places()[book.id] ?? (list.firstIndex { !$0.overlay.isEmpty } ?? 0)
+        // (the place under the book's identity - any copy of it; else under
+        // a copy's name, as kept before zip 41)
+        let places = BookModel.places()
+        let before = BookModel.nameKeptUnder(book, identifier, places)
+        let kept = places[identity] ?? places[before] ?? (list.firstIndex { !$0.overlay.isEmpty } ?? 0)
         let ids = UserDefaults.standard.dictionary(forKey: BookModel.placeIdsKey) as? [String: String] ?? [:]
-        pendingAt = ids[book.id] ?? ""
+        pendingAt = ids[identity] ?? ids[before] ?? ""
         pendingLight = !pendingAt.isEmpty
         // it plays at once (owner 20:11: "the default action on entering a
         // book to play automatically") - from the word lit, else the start
@@ -885,14 +918,99 @@ final class BookModel {
         return "audio/mp4"
     }
 
-    /// When each book was last opened: a book's name to seconds since 1970
-    /// (none = never here).
+    /// When each book was last opened: a book's identity (before zip 41 its
+    /// name) to seconds since 1970 (none = never here).
     /// - Returns: the times.
     static func openedTimes() -> [String: Double] {
         UserDefaults.standard.dictionary(forKey: openedKey) as? [String: Double] ?? [:]
     }
 
-    /// The places kept: a book's name to its chapter.
+    /// When a book in the library was last opened (any copy of it).
+    /// - Parameters:
+    ///   - entry: the book.
+    ///   - times: openedTimes().
+    /// - Returns: seconds since 1970 (0 = never here).
+    static func openedTime(of entry: LibraryEntry, _ times: [String: Double]) -> Double {
+        times[identity(of: entry)] ?? times[entry.id] ?? 0
+    }
+
+    /// The copy of each book opened last: its identity to the copy's name.
+    /// - Returns: the copies.
+    static func openedCopies() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: copyKey) as? [String: String] ?? [:]
+    }
+
+    /// A book's identity: "id:" + its package's dc:identifier once read
+    /// (CoverStore's titles), else its name (bookmanager://... /
+    /// library://...). Its place and its time in Recent are kept under it,
+    /// so the same book in two libraries is one (owner 13:42; the lending
+    /// library's note: a book's identity is not its file name). Two
+    /// editions with one identifier share a place - their word ids are the
+    /// text's, the same when the text is.
+    /// - Parameter entry: the book.
+    /// - Returns: the identity.
+    static func identity(of entry: LibraryEntry) -> String {
+        identity(name: entry.id, identifier: CoverStore.shared.meta[entry.id]?.identifier ?? "")
+    }
+
+    /// A book's identity from its name and its dc:identifier.
+    /// - Parameters:
+    ///   - name: its name.
+    ///   - identifier: its dc:identifier ("" = none).
+    /// - Returns: the identity.
+    nonisolated static func identity(name: String, identifier: String) -> String {
+        identifier.isEmpty ? name : "id:" + identifier
+    }
+
+    /// A book opened now: its time in Recent under its identity, this copy
+    /// the one the Top Shelf opens; its name's own time (kept before zip
+    /// 41) dropped, so it is on the shelf once.
+    /// - Parameters:
+    ///   - name: the copy's name.
+    ///   - identity: the book's identity.
+    private static func noteOpened(_ name: String, _ identity: String) {
+        var times = openedTimes()
+        times[identity] = Date().timeIntervalSince1970
+        if identity != name {
+            times[name] = nil
+        }
+        UserDefaults.standard.set(times, forKey: openedKey)
+        var copies = openedCopies()
+        copies[identity] = name
+        UserDefaults.standard.set(copies, forKey: copyKey)
+    }
+
+    /// The name a book's place was kept under before zip 41: this copy's,
+    /// else that of the copy of the same book (one dc:identifier) opened
+    /// last that has one.
+    /// - Parameters:
+    ///   - book: the book.
+    ///   - identifier: its dc:identifier ("" = none).
+    ///   - places: the places kept.
+    /// - Returns: the name.
+    private static func nameKeptUnder(_ book: LibraryEntry, _ identifier: String, _ places: [String: Int]) -> String {
+        if places[book.id] != nil || identifier.isEmpty {
+            return book.id
+        }
+        let times = openedTimes()
+        let names = CoverStore.shared.meta.filter { $0.value.identifier == identifier && places[$0.key] != nil }
+            .map(\.key)
+        return names.max { (times[$0] ?? 0) < (times[$1] ?? 0) } ?? book.id
+    }
+
+    /// A time in Recent dropped (an identity that turned out another).
+    /// - Parameter key: the identity.
+    private static func forget(_ key: String) {
+        var times = openedTimes()
+        times[key] = nil
+        UserDefaults.standard.set(times, forKey: openedKey)
+        var copies = openedCopies()
+        copies[key] = nil
+        UserDefaults.standard.set(copies, forKey: copyKey)
+    }
+
+    /// The places kept: a book's identity (before zip 41 its name) to its
+    /// chapter.
     /// - Returns: the places.
     private static func places() -> [String: Int] {
         UserDefaults.standard.dictionary(forKey: placesKey) as? [String: Int] ?? [:]

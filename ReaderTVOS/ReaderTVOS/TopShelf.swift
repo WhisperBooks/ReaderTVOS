@@ -62,9 +62,30 @@ enum TopShelf {
             return
         }
         let covers = CoverStore.shared
-        let byId = Dictionary(StreamLibrary.shared.allEntries.map { ($0.id, $0) },
-                              uniquingKeysWith: { first, _ in first })
-        let recent = BookModel.openedTimes().sorted { $0.value > $1.value }.compactMap { byId[$0.key] }.prefix(most)
+        // the books by their name and by their identity (zip 41: "opened"
+        // is kept by identity - the same book in two libraries is one, and
+        // the shelf opens the copy opened last, else one that can be read)
+        let copies = BookModel.openedCopies()
+        var byKey: [String: LibraryEntry] = [:]
+        for entry in StreamLibrary.shared.allEntries {
+            byKey[entry.id] = entry
+            let key = BookModel.identity(of: entry)
+            guard key != entry.id else { continue }
+            if let have = byKey[key] {
+                if copies[key] == entry.id || (copies[key] != have.id && !have.available && entry.available) {
+                    byKey[key] = entry
+                }
+            } else {
+                byKey[key] = entry
+            }
+        }
+        var seen: Set<String> = []
+        var recent: [LibraryEntry] = []
+        for (key, _) in BookModel.openedTimes().sorted(by: { $0.value > $1.value }) {
+            guard recent.count < most, let entry = byKey[key],
+                  seen.insert(BookModel.identity(of: entry)).inserted else { continue }
+            recent.append(entry)
+        }
         let files = FileManager.default
         do {
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
