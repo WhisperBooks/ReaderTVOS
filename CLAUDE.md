@@ -582,6 +582,17 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
   (CryptoKit is linked - CoverStore's SHA256 of a cover's name): "uses
   encryption: yes, exempt: yes".
 - NOT BUILT on the newer Apple TV yet.
+- SINCE (2026-11-29 18:11 - 19:12, Epubunum's session 22 - the iOS
+  reader): Epubunum zips 471 - 474 gave the Delphi reader on the iPad
+  what this reader has (Select library, the Public library streamed, its
+  audio by a local /slice) and two things this reader does not read yet:
+  "downloadable" / "streamable" in the lists, and Download book - see
+  "Owed from Epubunum's session 22" below. THE OWNER EDITED PUBLIC'S
+  library.json (19:04 - every LibriVox book "downloadable":"always",
+  "streamable":true). Nothing here changed: this reader ignores the two
+  fields, and with always / true for every book it behaves as before.
+  Owner 19:12: this notes zip "will be pushed but no other action taken
+  yet".
 
 ## Next, in this order (when the TVOS work resumes)
 
@@ -605,6 +616,8 @@ THIS file; when it grows past ~60 KB, move the older ones to the archive
    uMain LearnStep / SayWords / UnitStart).
 5. The directory of libraries read from the web when a second library
    (a publisher's) comes.
+6. "downloadable" / "streamable" (below, "Owed from Epubunum's session
+   22") - small, and before any list carries a book not streamable.
 
 ## Owed to Epubunum - DELIVERED as EpubUnum zip 469 (2026-11-29, the end of the TVOS work)
 
@@ -955,4 +968,49 @@ NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
   keys are now ("Info.plist is GENERATED"), the upload ("Where it
   stands").
 
-Last number used: 44
+## Owed from Epubunum's session 22 (2026-11-29 18:11 - 19:12) - TO DO WHEN THE TVOS WORK RESUMES
+
+Epubunum's notes/Link-protocol.md sections 7 and 10 are the reference
+(Epubunum zips 473 - 474).
+- THE TWO FIELDS, in BookManager's /books (zip 473 - BookManager sends
+  them once it is built with it) and in a web library's library.json (the
+  owner's edit 19:04), on every book:
+  - `"downloadable"`: `"always"` or `"never"` - more values may come when
+    restrictions are met (owner 19:04: "more options may happen in future
+    if restrictions are encountered"); a value not known = never. It
+    says whether the book may be kept whole on the device: Download book,
+    and the copies in Caches (Next item 3). Not given = always.
+  - `"streamable"`: true / false - FALSE: THE BOOK IS NOT SHOWN AT ALL
+    (owner 19:07: "if streamable is false hide the book"). Not given =
+    true.
+  - Every LibriVox book: always / true (owner 19:04); BookManager: always
+    / true for every book ("always default").
+- HERE: StreamLibrary's readList (library.json) and the /books parse leave
+  out a book whose streamable is false (logged "left out - not
+  streamable"), and keep downloadable on StreamBook. StreamBook is
+  Codable and its lists are KEPT IN UserDefaults: a new field must
+  decode when it is missing (decodeIfPresent / an optional with a
+  default), or the lists kept from before fail to decode and are lost.
+  The Delphi reader's code: uStreamBook BookRights / StreamRights.
+- DOWNLOAD BOOK (the Delphi reader's zip 474: a menu row; the room
+  checked first - refused with a note when it would leave less than 1 GiB
+  free - then the whole book fetched into the Books folder, from the
+  cache's copy when there is one): NOT FOR THE APPLE TV YET (owner 19:04:
+  "This isn't an option for TVOS yet but it can wait (I need a bigger
+  Apple TV)"). When it comes: tvOS keeps only Caches (purgeable) beyond
+  ~500 KB, so a "download" here is a copy in Caches that is not dropped
+  for room by the reader itself - Next item 3's copies, for a book that
+  is downloadable only.
+- The Delphi reader's Public audio (zip 472) is a /slice of its own on
+  127.0.0.1 - this reader's RangeAudio stays as it is.
+
+## Zip 45 (on top of the push 9f0f0ff): notes only - what Epubunum's session 22 owes this reader
+NO PROJECT CHANGE. Files: CLAUDE.md, ReaderTVOS/ReaderTVOS/Version.swift
+(45).
+- Owner 19:12: "write a claude update for ReaderTVOS - it will be pushed
+  but no other action taken yet". "Where it stands" (Epubunum zips 471 -
+  474, public's library.json edited), Next item 6, the section "Owed from
+  Epubunum's session 22" (the two fields, hiding a book not streamable,
+  Download book later).
+
+Last number used: 45
